@@ -1,0 +1,62 @@
+import '../money/money.dart';
+
+/// App-wide business constants. Anything tunable lives here, not inline.
+abstract final class AppConstants {
+  /// Opening wallet balance on first launch: ₹10,00,000.00.
+  static const Money initialWalletBalance = Money.rupees(1000000);
+
+  /// Upper bound per order; keeps `qty × price` far from int overflow and
+  /// mirrors exchange freeze-quantity limits.
+  static const int maxOrderQuantity = 100000;
+
+  /// Order history kept on disk / in memory (oldest dropped first).
+  static const int maxStoredOrders = 500;
+
+  static const int maxWatchlists = 10;
+  static const int maxWatchlistNameLength = 24;
+  static const String defaultWatchlistName = 'My Watchlist';
+  static const List<String> defaultWatchlistSymbols = [
+    'RELIANCE',
+    'TCS',
+    'INFY',
+    'HDFCBANK',
+    'ICICIBANK',
+  ];
+}
+
+/// Mock market-feed tuning. See `MockMarketFeed` for how these are used.
+abstract final class FeedConstants {
+  /// Default ticks per second, per stock (10 stocks → 20 ticks/s overall).
+  static const double defaultTicksPerSecondPerStock = 2;
+  static const double minTicksPerSecondPerStock = 0.5;
+
+  /// Stress ceiling: 20/s/stock = 200 ticks/s across the market.
+  static const double maxTicksPerSecondPerStock = 20;
+  static const List<double> presets = [1, 5, 10, 20];
+
+  /// The feed batches ticks into packets at this cadence (like an exchange
+  /// broadcast). It caps state updates at 20/s regardless of tick rate, which
+  /// is what keeps the UI smooth under load.
+  static const Duration packetInterval = Duration(milliseconds: 50);
+
+  /// NSE tick size: prices move in multiples of ₹0.05.
+  static const int tickSizePaise = 5;
+
+  /// Per-tick volatility (std-dev as a fraction of price).
+  static const double tickVolatility = 0.0006;
+
+  /// Pull towards the reference price so a session doesn't drift away.
+  static const double meanReversion = 0.002;
+
+  /// Daily circuit band around previous close (±10%).
+  static const double circuitBand = 0.10;
+}
+
+/// Keys used in the persistent key-value store.
+abstract final class StorageKeys {
+  static const String boxName = 'trading_app';
+  static const String watchlists = 'watchlists';
+  static const String walletBalance = 'wallet_balance';
+  static const String holdings = 'holdings';
+  static const String orders = 'orders';
+}
