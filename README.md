@@ -1,16 +1,122 @@
-# trading_app
+# Trading App
 
-A new Flutter project.
+A Flutter trading simulator for 10 NSE stocks. It has watchlists, a live market overview, a Buy/Sell ticket, and holdings with live P&L. All of it runs on a mock market-data feed, with no backend.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get
+flutter run
+```
 
-A few resources to get you started if this is your first Flutter project:
+No extra setup is needed. There's no code generation, no API keys, and no runtime font downloads. The project was built and tested on Flutter 3.32 (stable) / Dart 3.8.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```bash
+flutter test      # 35 unit + widget tests
+flutter analyze   # strict lints, zero issues
+flutter build apk --release --split-per-abi   # smallest per-ABI APKs
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Features
+
+| Tab | What it does |
+| --- | --- |
+| **Watchlist** | Multiple lists (create / rename / delete). Add stocks via a picker, drag to reorder, and swipe to remove (with undo). Rows show live LTP, change, and change %. Tap a row to open the ticket. |
+| **Market** | All 10 stocks with live prices. Each cell flashes green on an up-move and red on a down-move. The **⚙ Feed settings** sheet sets the tick rate from 0.5 to 20 ticks/s per stock, with presets for stress testing, and can pause the feed. |
+| **Holdings** | A summary at the top (invested, current value, total P&L in ₹ and %, wallet). Rows show qty, avg cost, LTP, current value, and P&L in ₹ and %. Sort by P&L (default, descending), symbol, or current value; picking the active field again flips the direction. Tap a row to open the ticket, which defaults to Sell. |
+| **Orders** | Executed order history. Tap an order to see its receipt. |
+
+The **ticket** has a Buy/Sell toggle and a quantity input with steppers. The LTP and order value update live. Validation errors appear inline. Submitting fills at the LTP at that moment and then shows a confirmation screen.
+
+Persisted across restarts: watchlists, wallet balance, holdings, and order history (the last 500 orders). The starting wallet balance is ₹10,00,000.
+
+## Architecture
+
+```
+lib/
+├── main.dart                 bootstrap: open storage, start feed, run app
+├── app/                      MaterialApp, go_router config, bottom-nav shell
+├── core/
+│   ├── constants/            AppConstants, FeedConstants, StorageKeys, AppStrings
+│   ├── money/                Money value type (integer paise)
+│   ├── storage/              KeyValueStore interface (Hive CE + in-memory)
+│   ├── theme/                colours, AppPalette extension, typography, dimens
+│   ├── utils/                formatters (₹, Indian grouping, %, dates)
+│   └── widgets/              reusable widgets (FlashOnChange, PriceChangeText,
+│                             EmptyState, InfoRow, dialogs, PrimaryButton, …)
+└── features/
+    ├── market/               feed contract + mock feed, QuoteBook, market screen
+    ├── trading/              account aggregate, order rules, ticket, orders
+    ├── watchlist/            watchlist model, repository, notifier, screens
+    └── portfolio/            holding valuation, sorting, holdings screen
+```
+
+Each feature is split into `domain` (pure Dart models and rules), `data` (repositories and the feed), `application` (Riverpod providers and notifiers), and `presentation` (screens and widgets). Dependencies point one way: `portfolio → trading → market → core`.
+
+**State management:** Riverpod 3 (`flutter_riverpod`), without code generation.
+**Persistence:** Hive CE, behind a small `KeyValueStore` interface that stores JSON strings, so there are no type adapters and no codegen. Tests swap in an in-memory store.
+**Navigation:** go_router with `StatefulShellRoute.indexedStack`, so each tab keeps its state.
+
+## Design decisions
+
+### Money / decimals
+- All money is `Money`, an **integer number of paise**. No `double` is ever used in monetary math, and formatting reads straight from the paise integer with Indian grouping (`₹12,34,567.80`).
+- Holdings store the exact **total invested** rather than an average price. The average cost is derived and rounded only for display, so repeated buys never accumulate rounding drift.
+- A partial sell reduces the cost basis with one proportional rounding step (`invested × remaining ÷ qty`). Realised P&L is recorded on the sell order.
+- Prices move in NSE's ₹0.05 tick size.
+- Percentages are `double` because they're display-only.
+
+### Mock feed (single source of truth)
+- `MarketFeed` is an interface, and `MockMarketFeed` implements it with a **mean-reverting random walk**. Each tick picks a random stock, applies a Gaussian shock, quantises to ₹0.05, and clamps to a ±10 % circuit band around the previous close.
+- The tick rate is set in **ticks per second per stock**, and fractional rates carry over between packets. Ticks are delivered in **packets every 50 ms**, like an exchange broadcast. Downstream work is therefore capped at 20 updates/s no matter how high the tick rate goes, and that cap is what keeps 200 ticks/s smooth.
+- The timer runs only while something is subscribed and the feed isn't paused.
+- `QuoteBook` holds the latest quote per symbol and is kept subscribed for the app's lifetime. Every price in the app, including the ticket fill price, comes from it.
+
+### Realtime rendering under load
+- `quoteProvider(symbol)` `select`s one symbol out of the quote book. Applying a packet is copy-on-write, and untouched quotes keep their identity, so **a tick for TCS rebuilds only TCS widgets**. A widget test verifies this with `debugOnRebuildDirtyWidget`.
+- Rows have fixed extents (`itemExtent` / `SliverFixedExtentList`), so scrolling skips layout measurement.
+- The flash animation lives behind a `RepaintBoundary` and only repaints a `ColoredBox`.
+- Numbers use **tabular figures**, so digits don't jitter as they change.
+- Hidden tabs do no per-tick work: their tickers are disabled and Riverpod pauses their listeners. They pick up the current quote the moment they become visible, so there are no stale prices after navigating back.
+- On Holdings, the list itself watches only the **sorted symbol order**, which is a value-compared object. It rebuilds only when rows actually swap places, such as a row crossing from loss to gain. Rows update themselves. The summary and the rows derive from the same per-symbol valuations, so **the summary always equals the sum of the rows**.
+- On the ticket, each section (price, quantity error, summary, error banner, submit bar) watches only its own slice of the live preview.
+
+### Ticket validation
+- Quantity accepts free text, and errors are explained inline: empty, fractional (`2.5`), negative, zero, or over the 1,00,000-share limit.
+- A Buy is blocked when `qty × LTP` exceeds the balance, and the message shows the live shortfall. A Sell is blocked when the quantity is more than held.
+- The rules are re-checked at submit against the **LTP at that instant**, because the price may have moved since the last render. Submit is disabled while invalid or already in flight, which prevents double orders.
+- Cash, holdings, and the order log change in **one immutable step** (`TradingAccount.execute`) and are persisted in one write. If the write fails, the in-memory state rolls back.
+
+### Watchlists
+- Rows are keyed by symbol, so after a drag the row keeps its own price binding.
+- A removed row's widget is disposed and stops listening.
+- Two lists with the same stock read the same `quoteProvider`, so they always match.
+- On first launch the app seeds "My Watchlist". Deleting every list is persisted as an empty state, and the seed is not recreated.
+- Unknown or duplicate symbols in stored data are dropped on load.
+
+### Robustness
+- Corrupted storage values fall back to defaults per key, and a corrupted Hive box is recreated.
+- Unknown routes and symbols show a not-found screen.
+- Feed errors keep the last good prices.
+
+### Size and memory
+- The only runtime dependencies are `flutter_riverpod`, `go_router`, `hive_ce(_flutter)`, and `intl`.
+- Inter is bundled in three weights (~1 MB), with no `google_fonts` runtime fetching. Material icons are tree-shaken, and `cupertino_icons` was removed.
+- Order history is capped at 500 entries.
+
+## Testing
+
+| Area | Covered |
+| --- | --- |
+| Money & formatting | exactness, rounding, Indian grouping, signs |
+| Feed | rate & packet cap, tick grid, circuit band, pause/resume (`fake_async`) |
+| Quote book | identity preservation, no-op packets, last-tick-wins |
+| Trading | buy/sell, avg cost, partial/full sell, P&L, rejections, history cap, fill at submit-time LTP, persistence across restart |
+| Ticket | live order value / funds check on tick; inline fractional/negative/zero errors |
+| Watchlists | CRUD + reorder + remove persist across restart, undo, name validation, bad stored data |
+| Holdings | P&L sort re-orders on loss→gain crossing; summary == Σ rows; no list rebuild when order is unchanged |
+| Rendering | one tick → only that `QuoteRow` rebuilds |
+
+## Trying the stress scenario
+
+Open **Market**, tap **⚙**, and pick **20/s**. That's 200 ticks/s across the market. Then scroll, switch tabs, and open a ticket. The UI stays responsive because state updates are capped per packet and only the changed cells rebuild. You can profile it with `flutter run --profile` and the DevTools performance overlay.
