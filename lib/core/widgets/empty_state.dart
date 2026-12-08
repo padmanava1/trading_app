@@ -9,14 +9,14 @@ class EmptyState extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.message,
+    this.message,
     this.actionLabel,
     this.onAction,
   });
 
   final IconData icon;
   final String title;
-  final String message;
+  final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -41,14 +41,16 @@ class EmptyState extends StatelessWidget {
               style: textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              style: textTheme.bodyMedium!.copyWith(
-                color: palette.textSecondary,
+            if (message != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                message!,
+                style: textTheme.bodyMedium!.copyWith(
+                  color: palette.textSecondary,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
+            ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: AppSpacing.xl),
               FilledButton.tonalIcon(

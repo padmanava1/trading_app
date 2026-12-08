@@ -30,7 +30,6 @@ class OrderConfirmationScreen extends ConsumerWidget {
         body: const EmptyState(
           icon: Icons.receipt_long_outlined,
           title: AppStrings.orderNotFound,
-          message: '',
         ),
       );
     }
