@@ -74,16 +74,21 @@ class HoldingRow extends ConsumerWidget {
                   '${AppStrings.cur} ${Formatters.price(valuation.currentValue)}',
                   style: muted,
                 ),
-                right: FlashOnChange(
-                  value: valuation.ltp,
-                  borderRadius: BorderRadius.circular(AppRadius.sm / 2),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                    ),
-                    child: Text(
-                      '${AppStrings.ltp} ${Formatters.price(valuation.ltp)}',
-                      style: muted,
+                // Shift right by the flash padding so the text stays flush
+                // with the column edge while the highlight bleeds outward.
+                right: Transform.translate(
+                  offset: const Offset(AppSpacing.xs, 0),
+                  child: FlashOnChange(
+                    value: valuation.ltp,
+                    borderRadius: BorderRadius.circular(AppRadius.sm / 2),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      child: Text(
+                        '${AppStrings.ltp} ${Formatters.price(valuation.ltp)}',
+                        style: muted,
+                      ),
                     ),
                   ),
                 ),

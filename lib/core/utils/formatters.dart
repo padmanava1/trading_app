@@ -12,7 +12,7 @@ abstract final class Formatters {
   static const String _plus = '+';
 
   static final DateFormat _dateTime = DateFormat('d MMM yyyy, hh:mm:ss a');
-  static final DateFormat _time = DateFormat('hh:mm:ss a');
+  static final DateFormat _compact = DateFormat('d MMM, hh:mm a');
 
   /// `2,450.35` (no symbol). Used for prices in dense rows.
   static String price(Money value) => _format(value, symbol: false);
@@ -42,7 +42,8 @@ abstract final class Formatters {
 
   static String dateTime(DateTime value) => _dateTime.format(value);
 
-  static String time(DateTime value) => _time.format(value);
+  /// `8 Dec, 04:40 PM` for dense lists.
+  static String compactDateTime(DateTime value) => _compact.format(value);
 
   static String _format(Money value, {required bool symbol}) {
     final paise = value.paise.abs();

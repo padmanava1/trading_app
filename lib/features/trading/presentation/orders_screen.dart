@@ -99,7 +99,7 @@ class _OrderRow extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  Formatters.time(order.placedAt),
+                  Formatters.compactDateTime(order.placedAt),
                   style: textTheme.bodySmall!.tabular,
                 ),
               ],

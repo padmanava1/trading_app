@@ -29,16 +29,14 @@ class InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 2),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: textTheme.bodyMedium!.copyWith(
-                color: context.palette.textSecondary,
-              ),
+          Text(
+            label,
+            style: textTheme.bodyMedium!.copyWith(
+              color: context.palette.textSecondary,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          Flexible(
+          Expanded(
             child: Text(
               value,
               style: valueStyle,
