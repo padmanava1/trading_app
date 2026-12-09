@@ -84,6 +84,15 @@ abstract final class AppStrings {
   static const String errorNoHoldings = "You don't hold this stock";
   static const String errorOrderFailed = 'Order failed. Please try again.';
 
+  // Price chart
+  static const String chartWindow = 'Last 5 min';
+  static const String chartHigh = 'H';
+  static const String chartLow = 'L';
+  static const String now = 'now';
+  static String ago(String duration) => '$duration ago';
+  static String chartSemantics(String symbol, String high, String low) =>
+      '$symbol price, last 5 minutes. High $high, low $low.';
+
   // Confirmation
   static const String orderExecuted = 'Order executed';
   static const String orderNotFound = 'Order not found';

@@ -45,6 +45,14 @@ abstract final class Formatters {
   /// `8 Dec, 04:40 PM` for dense lists.
   static String compactDateTime(DateTime value) => _compact.format(value);
 
+  /// Short elapsed time: `45s`, `2m 05s`.
+  static String shortDuration(Duration value) {
+    final minutes = value.inMinutes;
+    final seconds = value.inSeconds % 60;
+    if (minutes == 0) return '${seconds}s';
+    return '${minutes}m ${seconds.toString().padLeft(2, '0')}s';
+  }
+
   static String _format(Money value, {required bool symbol}) {
     final paise = value.paise.abs();
     final rupees = paise ~/ Money.paisePerRupee;

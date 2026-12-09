@@ -17,6 +17,7 @@ import '../../../core/widgets/price_change_text.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../market/application/market_providers.dart';
 import '../../market/data/stock_catalog.dart';
+import '../../market/presentation/widgets/price_chart.dart';
 import '../application/account_notifier.dart';
 import '../application/order_ticket_providers.dart';
 import '../domain/order.dart';
@@ -120,6 +121,8 @@ class _OrderTicketScreenState extends ConsumerState<OrderTicketScreen> {
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
                       _PriceHeader(symbol: widget.symbol),
+                      const SizedBox(height: AppSpacing.lg),
+                      PriceChart(symbol: widget.symbol),
                       const SizedBox(height: AppSpacing.xl),
                       _SideSelector(args: _args),
                       const SizedBox(height: AppSpacing.xl),

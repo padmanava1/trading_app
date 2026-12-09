@@ -23,6 +23,10 @@ abstract final class AppRadius {
 /// Fixed sizes. Rows use fixed extents so lists can skip layout measuring.
 abstract final class AppSizes {
   static const double quoteRowExtent = 64;
+
+  /// Min width of a quote row's price block, so whatever sits to its left
+  /// (e.g. sparklines) lines up from row to row. Fits up to a ±10% move.
+  static const double quoteValueMinWidth = 132;
   static const double holdingRowExtent = 92;
   static const double orderRowExtent = 68;
   static const double buttonHeight = 52;
@@ -32,6 +36,14 @@ abstract final class AppSizes {
   static const double emptyStateIcon = 56;
   static const double liveDot = 6;
   static const double maxContentWidth = 640;
+
+  // Charts
+  static const double priceChartHeight = 168;
+  static const double sparklineWidth = 56;
+  static const double sparklineHeight = 24;
+  static const double chartLine = 2;
+  static const double sparkLine = 1.5;
+  static const double chartMarker = 8;
 }
 
 abstract final class AppDurations {

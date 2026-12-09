@@ -43,6 +43,7 @@ class MarketScreen extends StatelessWidget {
           return QuoteRow(
             key: ValueKey(symbol),
             symbol: symbol,
+            showSparkline: true,
             onTap: () => context.push(AppRoutes.ticket(symbol)),
           );
         },
