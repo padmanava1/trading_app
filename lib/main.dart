@@ -25,7 +25,7 @@ Future<void> main() async {
   // lifetime, so every screen — whenever it opens — shows current prices.
   container.listen(quoteBookProvider, (_, _) {});
   // Charts need an unbroken history, so sampling runs even when none is shown.
-  container.listen(priceHistoryProvider, (_, _) {});
+  container.listen(sessionHistoryProvider, (_, _) {});
 
   runApp(
     UncontrolledProviderScope(container: container, child: const TradingApp()),

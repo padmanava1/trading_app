@@ -13,6 +13,7 @@ final class QuoteBook {
     required Map<String, Money> previousCloses,
     required Map<String, Money> lastPrices,
     required DateTime at,
+    Map<String, List<Money>> sessions = const {},
   }) {
     return QuoteBook._(
       Map.unmodifiable({
@@ -23,6 +24,7 @@ final class QuoteBook {
             previousClose: close,
             ltp: lastPrices[symbol] ?? close,
             at: at,
+            session: sessions[symbol] ?? const [],
           ),
       }),
     );

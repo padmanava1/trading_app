@@ -92,6 +92,25 @@ void main() {
       expect(identical(book.apply([tick('UNKNOWN', 1)]), book), isTrue);
     });
 
+    test("tracks today's open, high and low", () {
+      final seeded = QuoteBook.initial(
+        previousCloses: const {'A': Money(1000)},
+        lastPrices: const {'A': Money(1010)},
+        sessions: const {
+          'A': [Money(1000), Money(1030), Money(990), Money(1010)],
+        },
+        at: DateTime(2026),
+      );
+      expect(seeded['A']!.open, const Money(1000));
+      expect(seeded['A']!.high, const Money(1030));
+      expect(seeded['A']!.low, const Money(990));
+
+      final next = seeded.apply([tick('A', 1040), tick('A', 1000)]);
+      expect(next['A']!.high, const Money(1040));
+      expect(next['A']!.low, const Money(990));
+      expect(next['A']!.open, const Money(1000));
+    });
+
     test('last tick in a packet wins', () {
       final next = book.apply([tick('A', 1010), tick('A', 990)]);
       expect(next['A']!.ltp, const Money(990));

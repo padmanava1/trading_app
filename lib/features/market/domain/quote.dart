@@ -30,20 +30,35 @@ final class Quote {
     required this.ltp,
     required this.previousClose,
     required this.previousLtp,
+    required this.open,
+    required this.high,
+    required this.low,
     required this.updatedAt,
   });
 
+  /// Quote at subscription time. [session] is today's trading so far
+  /// (oldest first); it sets the open and the day's range.
   factory Quote.initial({
     required String symbol,
     required Money previousClose,
     required Money ltp,
     required DateTime at,
+    List<Money> session = const [],
   }) {
+    var high = ltp;
+    var low = ltp;
+    for (final price in session) {
+      if (price > high) high = price;
+      if (price < low) low = price;
+    }
     return Quote(
       symbol: symbol,
       ltp: ltp,
       previousClose: previousClose,
       previousLtp: ltp,
+      open: session.isEmpty ? ltp : session.first,
+      high: high,
+      low: low,
       updatedAt: at,
     );
   }
@@ -58,6 +73,11 @@ final class Quote {
 
   /// LTP before the latest tick; gives the direction of the last move.
   final Money previousLtp;
+
+  /// Today's first traded price and range so far.
+  final Money open;
+  final Money high;
+  final Money low;
   final DateTime updatedAt;
 
   Money get change => ltp - previousClose;
@@ -74,7 +94,26 @@ final class Quote {
       ltp: tick.price,
       previousClose: previousClose,
       previousLtp: ltp,
+      open: open,
+      high: tick.price > high ? tick.price : high,
+      low: tick.price < low ? tick.price : low,
       updatedAt: tick.timestamp,
+    );
+  }
+
+  /// The same quote with every price moved by [basis] (e.g. another
+  /// exchange's quote derived from this one). Returns `this` for zero.
+  Quote shiftedBy(Money basis) {
+    if (basis.isZero) return this;
+    return Quote(
+      symbol: symbol,
+      ltp: ltp + basis,
+      previousClose: previousClose + basis,
+      previousLtp: previousLtp + basis,
+      open: open + basis,
+      high: high + basis,
+      low: low + basis,
+      updatedAt: updatedAt,
     );
   }
 
@@ -84,10 +123,14 @@ final class Quote {
       other.symbol == symbol &&
       other.ltp == ltp &&
       other.previousClose == previousClose &&
-      other.previousLtp == previousLtp;
+      other.previousLtp == previousLtp &&
+      other.open == open &&
+      other.high == high &&
+      other.low == low;
 
   @override
-  int get hashCode => Object.hash(symbol, ltp, previousClose, previousLtp);
+  int get hashCode =>
+      Object.hash(symbol, ltp, previousClose, previousLtp, open, high, low);
 
   @override
   String toString() => 'Quote($symbol, ltp: ${ltp.paise}p)';

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/money/money.dart';
+import '../domain/price_band.dart';
 import '../domain/quote.dart';
 import 'market_feed.dart';
 
@@ -18,9 +19,10 @@ import 'market_feed.dart';
 /// most `1s / packetInterval` events per second no matter how high the tick
 /// rate goes, which keeps the UI work bounded under stress.
 ///
-/// History model: with [historyLength] > 0 the same walk is first run
-/// forward for that many sample intervals at the configured rate, so charts
-/// open with a plausible recent past that ends exactly at the first LTP.
+/// History model: with [backfillSamples] > 0 the walk is first run forward
+/// for that many 1D-chart sample intervals (one aggregated step each, equal
+/// in distribution to the ticks it stands for), so today's session already
+/// has a past when the app opens, ending exactly at the first LTP.
 ///
 /// The timer runs only while someone is listening and the feed isn't paused.
 final class MockMarketFeed implements MarketFeed {
@@ -28,7 +30,7 @@ final class MockMarketFeed implements MarketFeed {
     required Map<String, Money> previousCloses,
     FeedConfig config = const FeedConfig(),
     this.packetInterval = FeedConstants.packetInterval,
-    int historyLength = 0,
+    int backfillSamples = 0,
     math.Random? random,
     DateTime Function()? clock,
   }) : assert(previousCloses.isNotEmpty, 'Feed needs at least one symbol'),
@@ -39,16 +41,10 @@ final class MockMarketFeed implements MarketFeed {
        _random = random ?? math.Random(),
        _clock = clock ?? DateTime.now {
     for (final MapEntry(key: symbol, value: close) in previousCloses.entries) {
-      _lowerCircuit[symbol] = _roundToTick(
-        close.paise * (1 - FeedConstants.circuitBand),
-        ceil: true,
-      );
-      _upperCircuit[symbol] = _roundToTick(
-        close.paise * (1 + FeedConstants.circuitBand),
-        floor: true,
-      );
+      _lowerCircuit[symbol] = PriceBand.lowerCircuit(close).paise;
+      _upperCircuit[symbol] = PriceBand.upperCircuit(close).paise;
     }
-    _history = _backfill(historyLength);
+    _history = _backfill(backfillSamples);
   }
 
   final Duration packetInterval;
@@ -138,40 +134,36 @@ final class MockMarketFeed implements MarketFeed {
   Map<String, List<Money>> _backfill(int samples) {
     if (samples <= 0) return const {};
     final ticksPerSample = math.max(
-      1,
-      (_config.ticksPerSecondPerStock *
-              FeedConstants.historySampleInterval.inMicroseconds /
-              Duration.microsecondsPerSecond)
-          .round(),
+      1.0,
+      _config.ticksPerSecondPerStock *
+          FeedConstants.historySampleInterval.inMicroseconds /
+          Duration.microsecondsPerSecond,
     );
-    final epoch = _clock();
-    final history = <String, List<Money>>{};
-    for (final symbol in _symbols) {
-      final samplesOut = <Money>[];
-      for (var i = 0; i < samples; i++) {
-        for (var t = 0; t < ticksPerSample; t++) {
-          _nextTick(symbol, epoch);
-        }
-        samplesOut.add(_lastPrices[symbol]!);
-      }
-      history[symbol] = List.unmodifiable(samplesOut);
-    }
-    return Map.unmodifiable(history);
+    return Map.unmodifiable({
+      for (final symbol in _symbols)
+        symbol: List<Money>.unmodifiable([
+          for (var i = 0; i < samples; i++)
+            _step(symbol, ticks: ticksPerSample),
+        ]),
+    });
   }
 
-  PriceTick _nextTick(String symbol, DateTime now) {
+  PriceTick _nextTick(String symbol, DateTime now) =>
+      PriceTick(symbol: symbol, price: _step(symbol), timestamp: now);
+
+  /// Moves [symbol] by the equivalent of [ticks] ticks: mean reversion
+  /// scales with the number of ticks, the random shock with its square root.
+  Money _step(String symbol, {double ticks = 1}) {
     final last = _lastPrices[symbol]!.paise;
     final reference = _previousCloses[symbol]!.paise;
-    final reversion =
-        FeedConstants.meanReversion * (reference - last) / reference;
-    final shock = FeedConstants.tickVolatility * _gaussian();
+    final pull = math.min(1.0, FeedConstants.meanReversion * ticks);
+    final reversion = pull * (reference - last) / reference;
+    final shock = FeedConstants.tickVolatility * math.sqrt(ticks) * _gaussian();
     final raw = last * (1 + reversion + shock);
-    final next = _roundToTick(
+    final next = PriceBand.roundToTick(
       raw,
     ).clamp(_lowerCircuit[symbol]!, _upperCircuit[symbol]!);
-    final price = Money(next);
-    _lastPrices[symbol] = price;
-    return PriceTick(symbol: symbol, price: price, timestamp: now);
+    return _lastPrices[symbol] = Money(next);
   }
 
   /// Standard normal sample (Box–Muller).
@@ -179,20 +171,5 @@ final class MockMarketFeed implements MarketFeed {
     final u1 = 1.0 - _random.nextDouble(); // (0, 1], avoids log(0)
     final u2 = _random.nextDouble();
     return math.sqrt(-2 * math.log(u1)) * math.cos(2 * math.pi * u2);
-  }
-
-  static int _roundToTick(
-    double paise, {
-    bool ceil = false,
-    bool floor = false,
-  }) {
-    const tick = FeedConstants.tickSizePaise;
-    final steps = paise / tick;
-    final rounded = ceil
-        ? steps.ceil()
-        : floor
-        ? steps.floor()
-        : steps.round();
-    return math.max(tick, rounded * tick);
   }
 }

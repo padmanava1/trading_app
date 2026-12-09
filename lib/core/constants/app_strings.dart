@@ -85,13 +85,13 @@ abstract final class AppStrings {
   static const String errorOrderFailed = 'Order failed. Please try again.';
 
   // Price chart
-  static const String chartWindow = 'Last 5 min';
+  static const String chartWindow = 'Today';
   static const String chartHigh = 'H';
   static const String chartLow = 'L';
   static const String now = 'now';
   static String ago(String duration) => '$duration ago';
   static String chartSemantics(String symbol, String high, String low) =>
-      '$symbol price, last 5 minutes. High $high, low $low.';
+      '$symbol price today. High $high, low $low.';
 
   // Confirmation
   static const String orderExecuted = 'Order executed';

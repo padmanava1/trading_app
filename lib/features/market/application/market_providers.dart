@@ -36,7 +36,7 @@ final marketFeedProvider = Provider<MarketFeed>((ref) {
   final feed = MockMarketFeed(
     previousCloses: StockCatalog.referencePrices,
     config: ref.read(feedConfigProvider),
-    historyLength: FeedConstants.historyLength,
+    backfillSamples: FeedConstants.sessionBackfillSamples,
   );
   ref.listen(feedConfigProvider, (_, next) => feed.updateConfig(next));
   ref.onDispose(() => unawaited(feed.dispose()));
@@ -66,6 +66,7 @@ class QuoteBookNotifier extends Notifier<QuoteBook> {
     return QuoteBook.initial(
       previousCloses: feed.previousCloses,
       lastPrices: feed.lastPrices,
+      sessions: feed.history,
       at: DateTime.now(),
     );
   }

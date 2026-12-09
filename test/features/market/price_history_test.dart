@@ -34,7 +34,7 @@ void main() {
   test('mock feed history ends at the first LTP and respects the grid', () {
     final feed = MockMarketFeed(
       previousCloses: StockCatalog.referencePrices,
-      historyLength: 120,
+      backfillSamples: 120,
       random: math.Random(7),
     );
     for (final symbol in StockCatalog.symbols) {
