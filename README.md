@@ -2,6 +2,19 @@
 
 A Flutter trading simulator for 10 NSE stocks. It has watchlists, a live market overview, a Buy/Sell ticket, and holdings with live P&L. All of it runs on a mock market-data feed, with no backend.
 
+## Demo video
+
+▶ **[Watch the walkthrough (7 min)](https://drive.google.com/file/d/115rxP43jkDAsgwG2BWxD5G7d2proZNiM/view?usp=sharing)**
+
+The video was recorded on a real Android phone from a fresh install, with voice-over. It shows each feature end-to-end, in the order of the brief:
+
+| Time | Feature | What it shows |
+|------|---------|---------------|
+| 0:16 | Watchlists | Create (empty name rejected), the empty state, picking from all 10 stocks, the same price in two lists, drag to reorder, swipe to remove with Undo, rename, delete with confirmation, a full restart keeps everything, and a row opens the prefilled ticket |
+| 2:08 | Live prices | Green/red flash per tick, tick rate raised to 50 and then 200 ticks/s, prices current after leaving the tab, pausing the feed shows one source of truth everywhere, and the stock page (1D–5Y, NSE/BSE) |
+| 3:47 | Buy/Sell ticket | Prefilled with live LTP and order value; zero, fractional and blank quantities, overspending and selling an unheld stock are all blocked inline; a buy with its confirmation, then a second buy that recalculates the average price |
+| 5:09 | Holdings | Live P&L per row, the summary equal to the sum of the rows, the allocation donut, sorting by P&L, current value and symbol; selling more than held is blocked; selling all removes the holding; the order history; a restart restores everything |
+
 ## Run
 
 ```bash
