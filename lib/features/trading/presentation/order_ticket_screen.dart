@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_typography.dart';
@@ -274,13 +275,14 @@ class _SideButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final color = side.color(context);
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? color : palette.surfaceRaised,
+        // Unselected sides keep a tint of their colour (Buy green, Sell
+        // red), so the two actions are never confused at a glance.
+        color: selected ? color : color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
           onTap: onTap,
@@ -291,7 +293,7 @@ class _SideButton extends StatelessWidget {
               child: Text(
                 side.label,
                 style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                  color: selected ? Colors.white : palette.textSecondary,
+                  color: selected ? AppColors.onAccent : color,
                 ),
               ),
             ),
