@@ -104,6 +104,7 @@ abstract final class AppStrings {
   static const String orderExecuted = 'Order executed';
   static const String orderNotFound = 'Order not found';
   static const String executedPrice = 'Executed price';
+  static const String exchange = 'Exchange';
   static const String side = 'Side';
   static const String time = 'Time';
   static const String orderId = 'Order ID';

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../market/application/market_providers.dart';
+import '../../market/domain/exchange.dart';
 import '../data/account_repository.dart';
 import '../domain/order.dart';
 import '../domain/trading_account.dart';
@@ -27,7 +28,8 @@ class AccountNotifier extends Notifier<TradingAccount> {
   @override
   TradingAccount build() => ref.watch(accountRepositoryProvider).load();
 
-  /// Executes a market order at the LTP *at this moment* and persists it.
+  /// Executes a market order at [exchange]'s LTP *at this moment* and
+  /// persists it.
   ///
   /// Throws `OrderRejection` for business-rule failures (re-checked here, as
   /// the price may have moved since the ticket last rendered) and
@@ -36,8 +38,11 @@ class AccountNotifier extends Notifier<TradingAccount> {
     required String symbol,
     required OrderSide side,
     required int quantity,
+    Exchange exchange = Exchange.nse,
   }) async {
-    final ltp = ref.read(quoteBookProvider).require(symbol).ltp;
+    final ltp =
+        ref.read(quoteBookProvider).require(symbol).ltp +
+        exchange.basisFor(symbol);
     final now = DateTime.now();
     final previous = state;
     final result = previous.execute(
@@ -48,6 +53,7 @@ class AccountNotifier extends Notifier<TradingAccount> {
       price: ltp,
       at: now,
       maxOrders: AppConstants.maxStoredOrders,
+      exchange: exchange,
     );
 
     // Apply optimistically so a second order can't execute against a stale

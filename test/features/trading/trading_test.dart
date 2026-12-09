@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trading_app/core/constants/app_constants.dart';
 import 'package:trading_app/core/money/money.dart';
+import 'package:trading_app/features/market/domain/exchange.dart';
 import 'package:trading_app/features/trading/application/account_notifier.dart';
 import 'package:trading_app/features/trading/application/order_ticket_providers.dart';
 import 'package:trading_app/features/trading/domain/order.dart';
@@ -162,7 +163,11 @@ void main() {
   group('OrderPreview', () {
     test('order value and funds check follow live ticks', () {
       final h = createHarness();
-      const args = (symbol: 'TCS', initialSide: OrderSide.buy);
+      const args = (
+        symbol: 'TCS',
+        initialSide: OrderSide.buy,
+        initialExchange: Exchange.nse,
+      );
       final sub = h.container.listen(orderPreviewProvider(args), (_, _) {});
       // ₹10,00,000 balance; 300 × ₹3,000 = ₹9,00,000 fits.
       h.container
@@ -183,6 +188,55 @@ void main() {
       expect(sub.read().quantityError, QuantityError.notWholeNumber);
       expect(sub.read().canSubmit, isFalse);
       h.container.dispose();
+    });
+  });
+
+  group('Exchange', () {
+    test('BSE is a small fixed spread from the feed price, never zero', () {
+      for (final symbol in testPrices.keys) {
+        final basis = Exchange.bse.basisFor(symbol);
+        expect(basis.isZero, isFalse);
+        expect(basis.abs() <= const Money(10), isTrue); // ≤ 2 ticks
+        expect(Exchange.nse.basisFor(symbol), Money.zero);
+      }
+    });
+
+    test('a BSE order fills at the BSE price and survives restart', () async {
+      final h = createHarness();
+      final order = await h.container
+          .read(accountProvider.notifier)
+          .placeMarketOrder(
+            symbol: 'TCS',
+            side: OrderSide.buy,
+            quantity: 2,
+            exchange: Exchange.bse,
+          );
+      final bsePrice = testPrices['TCS']! + Exchange.bse.basisFor('TCS');
+      expect(order.price, bsePrice);
+      expect(order.exchange, Exchange.bse);
+      expect(
+        h.container.read(accountProvider).cash,
+        AppConstants.initialWalletBalance - bsePrice * 2,
+      );
+      h.container.dispose();
+
+      final restarted = createHarness(store: h.store);
+      final saved = restarted.container.read(accountProvider).orders.single;
+      expect(saved.exchange, Exchange.bse);
+      restarted.container.dispose();
+    });
+
+    test('orders saved before exchanges existed load as NSE', () {
+      final legacy = Order.fromJson({
+        'id': 'X-01',
+        'symbol': 'TCS',
+        'side': 'buy',
+        'quantity': 1,
+        'price': 300000,
+        'placedAt': 0,
+        'cashAfter': 0,
+      });
+      expect(legacy.exchange, Exchange.nse);
     });
   });
 }

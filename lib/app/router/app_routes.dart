@@ -1,3 +1,4 @@
+import '../../features/market/domain/exchange.dart';
 import '../../features/trading/domain/order.dart';
 
 /// Route paths and typed location builders. Widgets navigate via these
@@ -13,11 +14,16 @@ abstract final class AppRoutes {
 
   static const String symbolParam = 'symbol';
   static const String sideParam = 'side';
+  static const String exchangeParam = 'exchange';
   static const String orderIdParam = 'orderId';
 
-  static String ticket(String symbol, {OrderSide side = OrderSide.buy}) => Uri(
+  static String ticket(
+    String symbol, {
+    OrderSide side = OrderSide.buy,
+    Exchange exchange = Exchange.nse,
+  }) => Uri(
     path: '/trade/${Uri.encodeComponent(symbol)}',
-    queryParameters: {sideParam: side.name},
+    queryParameters: {sideParam: side.name, exchangeParam: exchange.name},
   ).toString();
 
   static String confirmation(String orderId) =>

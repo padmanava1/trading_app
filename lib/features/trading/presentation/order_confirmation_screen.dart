@@ -91,6 +91,10 @@ class OrderConfirmationScreen extends ConsumerWidget {
                           value: Formatters.money(order.price),
                         ),
                         InfoRow(
+                          label: AppStrings.exchange,
+                          value: order.exchange.label,
+                        ),
+                        InfoRow(
                           label: AppStrings.quantity,
                           value: Formatters.quantity(order.quantity),
                         ),

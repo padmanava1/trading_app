@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trading_app/core/constants/app_constants.dart';
 import 'package:trading_app/core/money/money.dart';
+import 'package:trading_app/core/utils/stable_hash.dart';
 import 'package:trading_app/features/market/application/chart_providers.dart';
 import 'package:trading_app/features/market/data/mock_price_history.dart';
 import 'package:trading_app/features/market/domain/chart_range.dart';
@@ -19,9 +20,9 @@ void main() {
       );
 
   test('stable hash matches the FNV-1a reference values', () {
-    expect(MockPriceHistory.stableHash(''), 0x811c9dc5);
-    expect(MockPriceHistory.stableHash('a'), 0xe40c292c);
-    expect(MockPriceHistory.stableHash('foobar'), 0xbf9cf968);
+    expect(stableHash(''), 0x811c9dc5);
+    expect(stableHash('a'), 0xe40c292c);
+    expect(stableHash('foobar'), 0xbf9cf968);
   });
 
   test('daily history is deterministic and ends at the previous close', () {

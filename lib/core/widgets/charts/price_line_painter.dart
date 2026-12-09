@@ -21,6 +21,7 @@ class PriceLinePainter extends CustomPainter {
     required this.color,
     required this.strokeWidth,
     this.tip,
+    this.sampleOffset = 0,
     this.reference,
     this.referenceColor,
     this.fill = false,
@@ -32,6 +33,10 @@ class PriceLinePainter extends CustomPainter {
 
   final Int32List samples;
   final int? tip;
+
+  /// Added to every sample (not [tip] or [reference]), e.g. to draw one
+  /// history at another exchange's price level without copying it.
+  final int sampleOffset;
 
   /// Horizontal reference value (e.g. previous close). Drawn only when it
   /// falls inside the data range, so it never squashes the line.
@@ -54,7 +59,8 @@ class PriceLinePainter extends CustomPainter {
 
   int get pointCount => samples.length + (tip == null ? 0 : 1);
 
-  int _valueAt(int index) => index < samples.length ? samples[index] : tip!;
+  int _valueAt(int index) =>
+      index < samples.length ? samples[index] + sampleOffset : tip!;
 
   /// X position of point [index] in a chart [width] wide.
   static double xFor(int index, int count, double width) =>
@@ -164,6 +170,7 @@ class PriceLinePainter extends CustomPainter {
   bool shouldRepaint(PriceLinePainter old) =>
       !_sameValues(old.samples, samples) ||
       old.tip != tip ||
+      old.sampleOffset != sampleOffset ||
       old.reference != reference ||
       old.color != color ||
       old.markerIndex != markerIndex ||

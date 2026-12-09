@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/money/money.dart';
+import '../../../core/utils/stable_hash.dart';
 import '../domain/price_band.dart';
 
 /// Daily closing prices of one symbol, oldest first, one per trading day.
@@ -112,19 +113,6 @@ abstract final class MockPriceHistory {
       day = day.subtract(const Duration(days: 1));
     }
     return day;
-  }
-
-  /// 32-bit FNV-1a: unlike `String.hashCode`, identical on every run.
-  ///
-  /// The multiply by the FNV prime (2²⁴ + 0x193) is split so intermediate
-  /// values stay below 2⁵³, keeping it exact when compiled to JavaScript.
-  static int stableHash(String text) {
-    var hash = 0x811c9dc5;
-    for (final unit in text.codeUnits) {
-      final x = hash ^ unit;
-      hash = (x * 0x193 + (x & 0xFF) * 0x1000000) & 0xFFFFFFFF;
-    }
-    return hash;
   }
 
   static DateTime _dateOnly(DateTime t) => DateTime(t.year, t.month, t.day);

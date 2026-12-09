@@ -83,7 +83,8 @@ class _OrderRow extends StatelessWidget {
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
                     '${Formatters.quantity(order.quantity)} @ '
-                    '${Formatters.price(order.price)}',
+                    '${Formatters.price(order.price)}  ·  '
+                    '${order.exchange.label}',
                     style: textTheme.bodySmall!.tabular,
                   ),
                 ],

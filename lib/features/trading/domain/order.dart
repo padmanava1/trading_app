@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/money/money.dart';
+import '../../market/domain/exchange.dart';
 
 enum OrderSide {
   buy,
@@ -21,6 +22,7 @@ final class Order {
     required this.price,
     required this.placedAt,
     required this.cashAfter,
+    this.exchange = Exchange.nse,
     this.realisedPnl,
   });
 
@@ -34,6 +36,8 @@ final class Order {
       price: Money(json['price'] as int),
       placedAt: DateTime.fromMillisecondsSinceEpoch(json['placedAt'] as int),
       cashAfter: Money(json['cashAfter'] as int),
+      // Orders saved before exchanges existed were all NSE.
+      exchange: Exchange.parse(json['exchange'] as String?),
       realisedPnl: realised == null ? null : Money(realised),
     );
   }
@@ -50,6 +54,8 @@ final class Order {
   /// Wallet balance right after this order settled.
   final Money cashAfter;
 
+  final Exchange exchange;
+
   /// For sells: proceeds minus the cost basis of the shares sold.
   final Money? realisedPnl;
 
@@ -63,6 +69,7 @@ final class Order {
     'price': price.paise,
     'placedAt': placedAt.millisecondsSinceEpoch,
     'cashAfter': cashAfter.paise,
+    'exchange': exchange.name,
     if (realisedPnl != null) 'realisedPnl': realisedPnl!.paise,
   };
 

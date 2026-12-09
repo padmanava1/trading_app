@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/money/money.dart';
 import '../../market/application/market_providers.dart';
+import '../../market/domain/exchange.dart';
 import '../../market/domain/quote.dart';
 import '../domain/order.dart';
 import '../domain/order_rules.dart';
@@ -10,7 +11,11 @@ import 'account_notifier.dart';
 
 /// Identifies one open ticket. Records have value equality, so they work as
 /// family keys.
-typedef TicketArgs = ({String symbol, OrderSide initialSide});
+typedef TicketArgs = ({
+  String symbol,
+  OrderSide initialSide,
+  Exchange initialExchange,
+});
 
 /// User input on the ticket.
 @immutable
@@ -18,6 +23,7 @@ final class OrderDraft {
   const OrderDraft({
     required this.side,
     required this.quantityText,
+    this.exchange = Exchange.nse,
     this.isSubmitting = false,
   });
 
@@ -25,6 +31,7 @@ final class OrderDraft {
 
   final OrderSide side;
   final String quantityText;
+  final Exchange exchange;
   final bool isSubmitting;
 
   QuantityInput get quantity => QuantityInput.parse(quantityText);
@@ -32,11 +39,13 @@ final class OrderDraft {
   OrderDraft copyWith({
     OrderSide? side,
     String? quantityText,
+    Exchange? exchange,
     bool? isSubmitting,
   }) {
     return OrderDraft(
       side: side ?? this.side,
       quantityText: quantityText ?? this.quantityText,
+      exchange: exchange ?? this.exchange,
       isSubmitting: isSubmitting ?? this.isSubmitting,
     );
   }
@@ -46,10 +55,11 @@ final class OrderDraft {
       other is OrderDraft &&
       other.side == side &&
       other.quantityText == quantityText &&
+      other.exchange == exchange &&
       other.isSubmitting == isSubmitting;
 
   @override
-  int get hashCode => Object.hash(side, quantityText, isSubmitting);
+  int get hashCode => Object.hash(side, quantityText, exchange, isSubmitting);
 }
 
 final orderDraftProvider = NotifierProvider.autoDispose
@@ -64,9 +74,13 @@ class OrderDraftNotifier extends Notifier<OrderDraft> {
   OrderDraft build() => OrderDraft(
     side: args.initialSide,
     quantityText: OrderDraft.defaultQuantity,
+    exchange: args.initialExchange,
   );
 
   void setSide(OrderSide side) => state = state.copyWith(side: side);
+
+  void setExchange(Exchange exchange) =>
+      state = state.copyWith(exchange: exchange);
 
   void setQuantityText(String text) =>
       state = state.copyWith(quantityText: text);
@@ -85,6 +99,7 @@ class OrderDraftNotifier extends Notifier<OrderDraft> {
             symbol: args.symbol,
             side: state.side,
             quantity: quantity.value,
+            exchange: state.exchange,
           );
     } finally {
       if (ref.mounted) state = state.copyWith(isSubmitting: false);
@@ -99,6 +114,7 @@ final class OrderPreview {
   const OrderPreview({
     required this.quote,
     required this.side,
+    required this.exchange,
     required this.quantity,
     required this.availableCash,
     required this.heldQuantity,
@@ -106,8 +122,10 @@ final class OrderPreview {
     required this.isSubmitting,
   });
 
+  /// Live quote on the selected [exchange].
   final Quote quote;
   final OrderSide side;
+  final Exchange exchange;
   final QuantityInput quantity;
   final Money availableCash;
   final int heldQuantity;
@@ -134,13 +152,16 @@ final class OrderPreview {
 final orderPreviewProvider = Provider.autoDispose
     .family<OrderPreview, TicketArgs>((ref, args) {
       final draft = ref.watch(orderDraftProvider(args));
-      final quote = ref.watch(quoteProvider(args.symbol));
+      final quote = ref.watch(
+        exchangeQuoteProvider((args.symbol, draft.exchange)),
+      );
       final account = ref.watch(accountProvider);
       final quantity = draft.quantity;
 
       return OrderPreview(
         quote: quote,
         side: draft.side,
+        exchange: draft.exchange,
         quantity: quantity,
         availableCash: account.cash,
         heldQuantity: account.heldQuantity(args.symbol),

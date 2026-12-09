@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../features/market/data/stock_catalog.dart';
+import '../../features/market/domain/exchange.dart';
 import '../../features/market/presentation/market_screen.dart';
 import '../../features/portfolio/presentation/holdings_screen.dart';
 import '../../features/trading/domain/order.dart';
@@ -44,6 +45,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             symbol: symbol,
             initialSide: OrderSide.parse(
               state.uri.queryParameters[AppRoutes.sideParam],
+            ),
+            initialExchange: Exchange.parse(
+              state.uri.queryParameters[AppRoutes.exchangeParam],
             ),
           );
         },

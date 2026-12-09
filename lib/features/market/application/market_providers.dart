@@ -7,6 +7,7 @@ import '../../../core/constants/app_constants.dart';
 import '../data/market_feed.dart';
 import '../data/mock_market_feed.dart';
 import '../data/stock_catalog.dart';
+import '../domain/exchange.dart';
 import '../domain/quote.dart';
 import '../domain/quote_book.dart';
 
@@ -83,3 +84,13 @@ final quoteProvider = Provider.family<Quote, String>(
   (ref, symbol) =>
       ref.watch(quoteBookProvider.select((book) => book.require(symbol))),
 );
+
+/// Live quote of one symbol on one exchange (NSE is the feed's own quote;
+/// BSE is derived from it, see [Exchange.basisFor]).
+final exchangeQuoteProvider = Provider.family<Quote, (String, Exchange)>((
+  ref,
+  key,
+) {
+  final (symbol, exchange) = key;
+  return ref.watch(quoteProvider(symbol)).shiftedBy(exchange.basisFor(symbol));
+});

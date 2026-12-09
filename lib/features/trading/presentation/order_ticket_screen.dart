@@ -15,8 +15,9 @@ import '../../../core/widgets/flash_on_change.dart';
 import '../../../core/widgets/info_row.dart';
 import '../../../core/widgets/price_change_text.dart';
 import '../../../core/widgets/primary_button.dart';
-import '../../market/application/market_providers.dart';
 import '../../market/data/stock_catalog.dart';
+import '../../market/domain/exchange.dart';
+import '../../market/presentation/widgets/exchange_toggle.dart';
 import '../../market/presentation/widgets/price_chart.dart';
 import '../application/account_notifier.dart';
 import '../application/order_ticket_providers.dart';
@@ -33,10 +34,12 @@ class OrderTicketScreen extends ConsumerStatefulWidget {
     super.key,
     required this.symbol,
     required this.initialSide,
+    this.initialExchange = Exchange.nse,
   });
 
   final String symbol;
   final OrderSide initialSide;
+  final Exchange initialExchange;
 
   @override
   ConsumerState<OrderTicketScreen> createState() => _OrderTicketScreenState();
@@ -46,6 +49,7 @@ class _OrderTicketScreenState extends ConsumerState<OrderTicketScreen> {
   late final TicketArgs _args = (
     symbol: widget.symbol,
     initialSide: widget.initialSide,
+    initialExchange: widget.initialExchange,
   );
   late final TextEditingController _quantity = TextEditingController(
     text: OrderDraft.defaultQuantity,
@@ -120,9 +124,9 @@ class _OrderTicketScreenState extends ConsumerState<OrderTicketScreen> {
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
-                      _PriceHeader(symbol: widget.symbol),
+                      _PriceHeader(args: _args),
                       const SizedBox(height: AppSpacing.lg),
-                      PriceChart(symbol: widget.symbol),
+                      _TicketChart(args: _args),
                       const SizedBox(height: AppSpacing.xl),
                       _SideSelector(args: _args),
                       const SizedBox(height: AppSpacing.xl),
@@ -156,18 +160,32 @@ class _OrderTicketScreenState extends ConsumerState<OrderTicketScreen> {
 }
 
 class _PriceHeader extends ConsumerWidget {
-  const _PriceHeader({required this.symbol});
+  const _PriceHeader({required this.args});
 
-  final String symbol;
+  final TicketArgs args;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final quote = ref.watch(quoteProvider(symbol));
+    final quote = ref.watch(orderPreviewProvider(args).select((p) => p.quote));
+    final exchange = ref.watch(
+      orderDraftProvider(args).select((d) => d.exchange),
+    );
     final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppStrings.ltp, style: textTheme.labelSmall),
+        Row(
+          children: [
+            Text(AppStrings.ltp, style: textTheme.labelSmall),
+            const Spacer(),
+            ExchangeToggle(
+              selected: exchange,
+              onChanged: ref
+                  .read(orderDraftProvider(args).notifier)
+                  .setExchange,
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
@@ -198,6 +216,21 @@ class _PriceHeader extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+/// Today's chart at the selected exchange's price level.
+class _TicketChart extends ConsumerWidget {
+  const _TicketChart({required this.args});
+
+  final TicketArgs args;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final exchange = ref.watch(
+      orderDraftProvider(args).select((d) => d.exchange),
+    );
+    return PriceChart(symbol: args.symbol, exchange: exchange);
   }
 }
 

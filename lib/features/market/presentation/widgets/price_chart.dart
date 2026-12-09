@@ -11,6 +11,7 @@ import '../../../../core/widgets/charts/price_line_painter.dart';
 import '../../application/chart_providers.dart';
 import '../../application/market_providers.dart';
 import '../../domain/chart_range.dart';
+import '../../domain/exchange.dart';
 import '../../domain/quote.dart';
 
 /// Copy and formatting per chart range.
@@ -47,10 +48,14 @@ class PriceChart extends ConsumerStatefulWidget {
     super.key,
     required this.symbol,
     this.range = ChartRange.day,
+    this.exchange = Exchange.nse,
   });
 
   final String symbol;
   final ChartRange range;
+
+  /// Prices are drawn at this exchange's level.
+  final Exchange exchange;
 
   @override
   ConsumerState<PriceChart> createState() => _PriceChartState();
@@ -80,7 +85,8 @@ class _PriceChartState extends ConsumerState<PriceChart> {
     final symbol = widget.symbol;
     final range = widget.range;
     final data = ref.watch(chartDataProvider((symbol, range)));
-    final quote = ref.watch(quoteProvider(symbol));
+    final quote = ref.watch(exchangeQuoteProvider((symbol, widget.exchange)));
+    final basis = widget.exchange.basisFor(symbol).paise;
     final palette = context.palette;
     final textTheme = Theme.of(context).textTheme;
     final muted = textTheme.bodySmall!.tabular;
@@ -95,14 +101,15 @@ class _PriceChartState extends ConsumerState<PriceChart> {
     var low = quote.low;
     if (!range.isIntraday) {
       high = low = ltp;
-      for (final paise in samples) {
+      for (final sample in samples) {
+        final paise = sample + basis;
         if (paise > high.paise) high = Money(paise);
         if (paise < low.paise) low = Money(paise);
       }
     }
     final baseline = range.baseline(
       quote,
-      samples.isEmpty ? null : samples.first,
+      samples.isEmpty ? null : samples.first + basis,
     );
     final color = palette.forSign((ltp - baseline).paise.sign);
 
@@ -111,7 +118,7 @@ class _PriceChartState extends ConsumerState<PriceChart> {
       caption = range.caption;
     } else {
       final isTip = scrub == samples.length;
-      final price = isTip ? ltp : Money(samples[scrub]);
+      final price = isTip ? ltp : Money(samples[scrub] + basis);
       final when = isTip
           ? AppStrings.now
           : range.formatTime(data.times.at(scrub));
@@ -170,7 +177,11 @@ class _PriceChartState extends ConsumerState<PriceChart> {
                         painter: PriceLinePainter(
                           samples: samples,
                           tip: ltp.paise,
-                          reference: data.reference,
+                          sampleOffset: basis,
+                          reference: switch (data.reference) {
+                            final reference? => reference + basis,
+                            null => null,
+                          },
                           referenceColor: palette.textTertiary,
                           color: color,
                           strokeWidth: AppSizes.chartLine,

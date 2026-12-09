@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/money/money.dart';
+import '../../market/domain/exchange.dart';
 import 'holding.dart';
 import 'order.dart';
 import 'order_rules.dart';
@@ -73,6 +74,7 @@ final class TradingAccount {
     required Money price,
     required DateTime at,
     required int maxOrders,
+    Exchange exchange = Exchange.nse,
   }) {
     final rejection = check(
       symbol: symbol,
@@ -121,6 +123,7 @@ final class TradingAccount {
       price: price,
       placedAt: at,
       cashAfter: nextCash,
+      exchange: exchange,
       realisedPnl: realised,
     );
     final nextOrders = [order, ...orders.take(maxOrders - 1)];
