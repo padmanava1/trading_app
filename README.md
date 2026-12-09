@@ -43,7 +43,7 @@ flutter build apk --release --split-per-abi   # smallest per-ABI APKs
 | Tab | What it does |
 | --- | --- |
 | **Watchlist** | Multiple lists (create / rename / delete). Add stocks via a picker, drag to reorder, and swipe to remove (with undo). Rows show live LTP, change, and change %. Tap a row to open the ticket. |
-| **Market** | All 10 stocks with live prices and a sparkline of today's session. Tap a row for the **stock page**. Each cell flashes green on an up-move and red on a down-move. The **⚙ Feed settings** sheet sets the tick rate from 0.5 to 20 ticks/s per stock, with presets for stress testing, and can pause the feed. |
+| **Market** | All 10 stocks with live prices and a sparkline of today's session. Tap a row for the **stock page**. Each cell flashes green on an up-move and red on a down-move. The **Feed settings** sheet (sliders icon, top right) sets the tick rate from 0.5 to 20 ticks/s per stock, with presets for stress testing, and can pause the feed. |
 | **Holdings** | A summary at the top (invested, current value, total P&L in ₹ and %, wallet), then an allocation donut showing how current value splits across holdings. Rows show qty, avg cost, LTP, current value, and P&L in ₹ and %. Sort by P&L (default, descending), symbol, or current value; picking the active field again flips the direction. Tap a row to open the ticket, which defaults to Sell. |
 | **Orders** | Executed order history. Tap an order to see its receipt. |
 
@@ -109,7 +109,7 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 ### Realtime rendering under load
 - `quoteProvider(symbol)` `select`s one symbol out of the quote book. Applying a packet is copy-on-write, and untouched quotes keep their identity, so **a tick for TCS rebuilds only TCS's price cell**. Not even the row around it rebuilds: the row watches only the sign of the day change, for its sparkline colour. A widget test verifies this with `debugOnRebuildDirtyWidget`, and a rebuild count on a phone matched it (one price-cell rebuild per tick, none for other rows).
 - Rows have fixed extents (`itemExtent` / `SliverFixedExtentList`), so scrolling skips layout measurement.
-- The flash animation lives behind a `RepaintBoundary` and only repaints a `ColoredBox`.
+- The flash is drawn by a `CustomPainter` driven by the animation, behind a `RepaintBoundary`, so it repaints each frame without rebuilding any widget.
 - Numbers use **tabular figures**, so digits don't jitter as they change.
 - Hidden tabs do no per-tick work: their tickers are disabled and Riverpod pauses their listeners. They pick up the current quote the moment they become visible, so there are no stale prices after navigating back.
 - On Holdings, the list itself watches only the **sorted symbol order**, which is a value-compared object. It rebuilds only when rows actually swap places, such as a row crossing from loss to gain. Rows update themselves. The summary and the rows derive from the same per-symbol valuations, so **the summary always equals the sum of the rows**.
@@ -166,4 +166,4 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 
 ## Trying the stress scenario
 
-Open **Market**, tap **⚙**, and pick **20/s**. That's 200 ticks/s across the market. Then scroll, switch tabs, and open a ticket. The UI stays responsive because state updates are capped per packet and only the changed cells rebuild. You can profile it with `flutter run --profile` and the DevTools performance overlay.
+Open **Market**, tap the **sliders icon** (top right), and pick **20/s**. That's 200 ticks/s across the market. Then scroll, switch tabs, and open a ticket. The UI stays responsive because state updates are capped per packet and only the changed cells rebuild. You can profile it with `flutter run --profile` and the DevTools performance overlay.
