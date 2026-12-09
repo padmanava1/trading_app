@@ -47,10 +47,13 @@ abstract final class FeedConstants {
   static const int tickSizePaise = 5;
 
   /// Per-tick volatility (std-dev as a fraction of price).
-  static const double tickVolatility = 0.0006;
+  static const double tickVolatility = 0.0003;
 
   /// Pull towards the reference price so a session doesn't drift away.
-  static const double meanReversion = 0.002;
+  /// Weak enough that the day trends (half-life ≈ 1,400 ticks, ~12 min at
+  /// the default rate) while typical deviation stays near
+  /// `tickVolatility / √(2 × meanReversion)` ≈ 1%.
+  static const double meanReversion = 0.0005;
 
   /// Daily circuit band around previous close (±10%).
   static const double circuitBand = 0.10;
