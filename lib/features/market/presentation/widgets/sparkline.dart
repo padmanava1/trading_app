@@ -7,7 +7,8 @@ import '../../application/price_history_providers.dart';
 
 /// Tiny trend line of a symbol's recent history.
 ///
-/// Watches only the sampled series (one update per second), not ticks, so
+/// Watches only the sampled series (one update per sample interval), not
+/// ticks, and its row rebuilds it only when the day change flips sign, so
 /// sparklines add no per-tick work even at stress tick rates. Decorative:
 /// the row beside it already states the price and change in text.
 class Sparkline extends ConsumerWidget {

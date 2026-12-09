@@ -94,7 +94,7 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 - **Past prices** (1W–5Y) come from `MockPriceHistory`. It generates daily closes *backwards* from the feed's previous close, so the history always joins today's prices. It is seeded with a stable FNV-1a hash of the symbol (written to stay exact under JavaScript), so a stock's past looks the same on every launch. 1W and 1M add intraday points on a Brownian bridge, which still lands exactly on each day's close.
 
 ### Realtime rendering under load
-- `quoteProvider(symbol)` `select`s one symbol out of the quote book. Applying a packet is copy-on-write, and untouched quotes keep their identity, so **a tick for TCS rebuilds only TCS widgets**. A widget test verifies this with `debugOnRebuildDirtyWidget`.
+- `quoteProvider(symbol)` `select`s one symbol out of the quote book. Applying a packet is copy-on-write, and untouched quotes keep their identity, so **a tick for TCS rebuilds only TCS's price cell**. Not even the row around it rebuilds: the row watches only the sign of the day change, for its sparkline colour. A widget test verifies this with `debugOnRebuildDirtyWidget`, and a rebuild count on a phone matched it (one price-cell rebuild per tick, none for other rows).
 - Rows have fixed extents (`itemExtent` / `SliverFixedExtentList`), so scrolling skips layout measurement.
 - The flash animation lives behind a `RepaintBoundary` and only repaints a `ColoredBox`.
 - Numbers use **tabular figures**, so digits don't jitter as they change.
@@ -106,7 +106,7 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 - Everything is drawn with `CustomPainter`, with no chart dependency. Each chart sits behind a `RepaintBoundary`.
 - **Today (1D)** is sampled from the quote book every 15 s, keeping up to one full NSE session (1,500 samples per symbol, stored as `Int32List` paise, ~60 KB in total). The sampling clock is independent of the tick rate, so chart cost stays the same at 200 ticks/s. On launch, the feed backfills the last 2 hours of the session with aggregated walk steps, ending exactly at the first LTP.
 - **Ranges:** 1D follows the session, 1W uses 15-minute points, 1M about hourly, 1Y daily closes, and 5Y weekly. Longer ranges are computed once per symbol and cached. The line's tip follows every tick on every range. Colour and the header's change follow the range (1D: vs previous close; others: vs the range's first point). The 52-week range combines the past year's closes with today's live high and low.
-- **Sparklines** watch only the sampled history, not ticks, so they add no per-tick work under stress.
+- **Sparklines** watch only the sampled history, and their row rebuilds them only when the day change flips sign, so they add no per-tick work under stress.
 - **Allocation donut:** shares are integer tenths of a percent, rounded with the largest-remainder method so they always add up to exactly 100.0%. The provider is value-compared, so the donut repaints only when a displayed share changes. Slices are ordered (and coloured) by **amount invested**, which changes only on orders, so slices don't jump around or swap colours as prices move. Past 5 holdings, the rest fold into a neutral "Other". The legend names every slice, so identity never relies on colour alone, and the series colours were checked for colour-blind separation in both themes.
 
 ### Ticket validation

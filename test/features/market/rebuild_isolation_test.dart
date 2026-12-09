@@ -6,6 +6,7 @@ import 'package:trading_app/core/theme/app_theme.dart';
 import 'package:trading_app/features/market/data/stock_catalog.dart';
 import 'package:trading_app/features/market/presentation/market_screen.dart';
 import 'package:trading_app/features/market/presentation/widgets/quote_row.dart';
+import 'package:trading_app/features/market/presentation/widgets/sparkline.dart';
 import 'package:trading_app/features/trading/domain/order.dart';
 import 'package:trading_app/features/trading/presentation/order_ticket_screen.dart';
 
@@ -18,22 +19,41 @@ void main() {
         child: MaterialApp(theme: AppTheme.dark, home: child),
       );
 
-  testWidgets('a tick rebuilds only the affected quote row', (tester) async {
+  testWidgets('a tick rebuilds only the affected price cell', (tester) async {
     final h = createHarness(prices: StockCatalog.referencePrices);
     await tester.pumpWidget(host(h.container, const MarketScreen()));
 
     final rebuilt = <String>[];
     widgets.debugOnRebuildDirtyWidget = (element, _) {
-      final widget = element.widget;
-      if (widget is QuoteRow) rebuilt.add(widget.symbol);
+      switch (element.widget) {
+        case QuotePriceCell(:final symbol):
+          rebuilt.add('cell $symbol');
+        case QuoteRow(:final symbol):
+          rebuilt.add('row $symbol');
+        case Sparkline(:final symbol):
+          rebuilt.add('sparkline $symbol');
+      }
     };
     addTearDown(() => widgets.debugOnRebuildDirtyWidget = null);
 
-    h.feed.emit({'TCS': 301000});
+    // TCS closes at ₹3,050: an up-tick first, so the day is in the green.
+    h.feed.emit({'TCS': 306000});
+    await tester.pump();
+    rebuilt.clear();
+
+    h.feed.emit({'TCS': 307000});
     await tester.pump();
 
-    expect(rebuilt, ['TCS']);
-    expect(find.text('3,010.00'), findsOneWidget);
+    // Not the row, and not its sparkline (which follows sampled history).
+    expect(rebuilt, ['cell TCS']);
+    expect(find.text('3,070.00'), findsOneWidget);
+
+    // The row (and sparkline colour) changes only when the day's change
+    // flips sign.
+    rebuilt.clear();
+    h.feed.emit({'TCS': 304000});
+    await tester.pump();
+    expect(rebuilt, containsAll(['row TCS', 'sparkline TCS', 'cell TCS']));
 
     await tester.pumpAndSettle(); // let the flash animation finish
     h.container.dispose();
