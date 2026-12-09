@@ -13,6 +13,11 @@ abstract interface class MarketFeed {
   /// Latest known price per symbol, so late subscribers start current.
   Map<String, Money> get lastPrices;
 
+  /// Recent prices per symbol from before the stream started, oldest first,
+  /// one per `FeedConstants.historySampleInterval`; each list ends at that
+  /// symbol's [lastPrices] entry. Empty when the feed has no history.
+  Map<String, List<Money>> get history;
+
   /// Broadcast stream of tick packets. Each packet is a batch of ticks that
   /// arrived within one broadcast interval, in arrival order.
   Stream<List<PriceTick>> get ticks;

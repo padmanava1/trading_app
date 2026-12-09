@@ -18,12 +18,17 @@ import 'market_feed.dart';
 /// most `1s / packetInterval` events per second no matter how high the tick
 /// rate goes, which keeps the UI work bounded under stress.
 ///
+/// History model: with [historyLength] > 0 the same walk is first run
+/// forward for that many sample intervals at the configured rate, so charts
+/// open with a plausible recent past that ends exactly at the first LTP.
+///
 /// The timer runs only while someone is listening and the feed isn't paused.
 final class MockMarketFeed implements MarketFeed {
   MockMarketFeed({
     required Map<String, Money> previousCloses,
     FeedConfig config = const FeedConfig(),
     this.packetInterval = FeedConstants.packetInterval,
+    int historyLength = 0,
     math.Random? random,
     DateTime Function()? clock,
   }) : assert(previousCloses.isNotEmpty, 'Feed needs at least one symbol'),
@@ -43,6 +48,7 @@ final class MockMarketFeed implements MarketFeed {
         floor: true,
       );
     }
+    _history = _backfill(historyLength);
   }
 
   final Duration packetInterval;
@@ -60,6 +66,7 @@ final class MockMarketFeed implements MarketFeed {
         onCancel: _syncTimer,
       );
 
+  late final Map<String, List<Money>> _history;
   FeedConfig _config;
   Timer? _timer;
   double _carry = 0;
@@ -70,6 +77,9 @@ final class MockMarketFeed implements MarketFeed {
 
   @override
   Map<String, Money> get lastPrices => Map.unmodifiable(_lastPrices);
+
+  @override
+  Map<String, List<Money>> get history => _history;
 
   @override
   Stream<List<PriceTick>> get ticks => _controller.stream;
@@ -121,6 +131,32 @@ final class MockMarketFeed implements MarketFeed {
       growable: false,
     );
     _controller.add(packet);
+  }
+
+  /// Walks every symbol forward [samples] sample intervals and records the
+  /// price at the end of each one.
+  Map<String, List<Money>> _backfill(int samples) {
+    if (samples <= 0) return const {};
+    final ticksPerSample = math.max(
+      1,
+      (_config.ticksPerSecondPerStock *
+              FeedConstants.historySampleInterval.inMicroseconds /
+              Duration.microsecondsPerSecond)
+          .round(),
+    );
+    final epoch = _clock();
+    final history = <String, List<Money>>{};
+    for (final symbol in _symbols) {
+      final samplesOut = <Money>[];
+      for (var i = 0; i < samples; i++) {
+        for (var t = 0; t < ticksPerSample; t++) {
+          _nextTick(symbol, epoch);
+        }
+        samplesOut.add(_lastPrices[symbol]!);
+      }
+      history[symbol] = List.unmodifiable(samplesOut);
+    }
+    return Map.unmodifiable(history);
   }
 
   PriceTick _nextTick(String symbol, DateTime now) {

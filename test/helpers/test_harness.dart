@@ -24,6 +24,9 @@ class FakeMarketFeed implements MarketFeed {
   Map<String, Money> get lastPrices => Map.unmodifiable(_last);
 
   @override
+  Map<String, List<Money>> get history => const {};
+
+  @override
   Stream<List<PriceTick>> get ticks => _controller.stream;
 
   @override

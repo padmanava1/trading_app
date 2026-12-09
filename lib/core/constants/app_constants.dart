@@ -50,6 +50,13 @@ abstract final class FeedConstants {
 
   /// Daily circuit band around previous close (±10%).
   static const double circuitBand = 0.10;
+
+  /// Charts sample every symbol's LTP at this cadence (independent of the
+  /// tick rate, so chart work stays constant under stress).
+  static const Duration historySampleInterval = Duration(seconds: 1);
+
+  /// Samples kept per symbol: 300 × 1 s = the last 5 minutes.
+  static const int historyLength = 300;
 }
 
 /// Keys used in the persistent key-value store.

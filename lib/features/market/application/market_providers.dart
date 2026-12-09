@@ -36,6 +36,7 @@ final marketFeedProvider = Provider<MarketFeed>((ref) {
   final feed = MockMarketFeed(
     previousCloses: StockCatalog.referencePrices,
     config: ref.read(feedConfigProvider),
+    historyLength: FeedConstants.historyLength,
   );
   ref.listen(feedConfigProvider, (_, next) => feed.updateConfig(next));
   ref.onDispose(() => unawaited(feed.dispose()));

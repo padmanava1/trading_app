@@ -6,6 +6,7 @@ import 'app/app.dart';
 import 'core/constants/app_constants.dart';
 import 'core/storage/key_value_store.dart';
 import 'features/market/application/market_providers.dart';
+import 'features/market/application/price_history_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,8 @@ Future<void> main() async {
   // Start the market feed immediately and keep it subscribed for the app's
   // lifetime, so every screen — whenever it opens — shows current prices.
   container.listen(quoteBookProvider, (_, _) {});
+  // Charts need an unbroken history, so sampling runs even when none is shown.
+  container.listen(priceHistoryProvider, (_, _) {});
 
   runApp(
     UncontrolledProviderScope(container: container, child: const TradingApp()),
