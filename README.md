@@ -20,7 +20,7 @@ flutter run -d chrome --web-port=8080
 On the web, data is stored in the browser's IndexedDB, which is scoped to the page's origin (`localhost:<port>`). Without `--web-port`, Flutter picks a new port on each run, so a fresh run starts with empty storage. To test persistence across restarts, keep the port fixed and either reload the page (F5), or close the Chrome window and run the command again.
 
 ```bash
-flutter test      # 54 unit + widget tests
+flutter test      # 57 unit + widget tests
 flutter analyze   # strict lints, zero issues
 flutter build apk --release --split-per-abi   # smallest per-ABI APKs
 ```
@@ -143,11 +143,12 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 | Ticket | live order value / funds check on tick; inline fractional/negative/zero errors |
 | Watchlists | CRUD + reorder + remove persist across restart, undo, name validation, bad stored data |
 | Holdings | P&L sort re-orders on loss→gain crossing; summary == Σ rows; no list rebuild when order is unchanged |
-| Rendering | one tick → only that `QuoteRow` rebuilds |
+| Rendering | one tick → only that symbol's price cell rebuilds (not its row or sparkline); the up/down flash picks the right colour, fades out, and rebuilds nothing while fading |
 | Price history | backfill ends at first LTP and stays on the tick grid; interval sampling ignores intermediate ticks; capacity cap; today's open/high/low |
 | Chart ranges | FNV-1a reference values; deterministic daily history ending at previous close; weekends skipped; bridge passes every close; each range's length and end |
 | Exchanges | BSE spread is small and non-zero; BSE order fills at BSE price and survives restart; legacy orders load as NSE |
 | Stock page | live price, range switch, NSE→BSE reprice, position card only when held, fundamentals and Buy/Sell |
+| Navigation | the tab indicator lands on the new tab when "View holdings" switches tabs from the order confirmation |
 | Allocation | shares sum to exactly 100.0%; fold into Other; order stable while values cross; no notify on sub-0.1% moves |
 
 ## Trying the stress scenario
