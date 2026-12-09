@@ -100,6 +100,34 @@ abstract final class AppStrings {
     String low,
   ) => '$symbol price, ${range.toLowerCase()}. High $high, low $low.';
 
+  // Stock page
+  static const String overview = 'Overview';
+  static const String yourInvestment = 'Your investment';
+  static const String shares = 'Shares';
+  static const String avgPrice = 'Avg. price';
+  static const String returns = 'Returns';
+  static const String performance = 'Performance';
+  static const String todaysLow = "Today's low";
+  static const String todaysHigh = "Today's high";
+  static const String week52Low = '52W low';
+  static const String week52High = '52W high';
+  static const String open = 'Open';
+  static const String prevClose = 'Prev. close';
+  static const String lowerCircuit = 'Lower circuit';
+  static const String upperCircuit = 'Upper circuit';
+  static const String fundamentals = 'Fundamentals';
+  static const String marketCap = 'Market cap';
+  static const String peRatio = 'P/E ratio';
+  static const String pbRatio = 'P/B ratio';
+  static const String dividendYield = 'Dividend yield';
+  static const String epsTtm = 'EPS (TTM)';
+  static const String bookValue = 'Book value';
+  static const String about = 'About';
+  static const String sector = 'Sector';
+  static const String simulatedData =
+      'Simulated market data and indicative fundamentals, for demo only. '
+      'BSE prices are derived from the NSE feed.';
+
   // Confirmation
   static const String orderExecuted = 'Order executed';
   static const String orderNotFound = 'Order not found';

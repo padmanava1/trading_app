@@ -36,11 +36,16 @@ class OrderTicketScreen extends ConsumerStatefulWidget {
     required this.symbol,
     required this.initialSide,
     this.initialExchange = Exchange.nse,
+    this.showOverviewLink = true,
   });
 
   final String symbol;
   final OrderSide initialSide;
   final Exchange initialExchange;
+
+  /// Shows an app-bar link to the stock page (hidden when the ticket was
+  /// opened from it, where Back already returns there).
+  final bool showOverviewLink;
 
   @override
   ConsumerState<OrderTicketScreen> createState() => _OrderTicketScreenState();
@@ -110,6 +115,19 @@ class _OrderTicketScreenState extends ConsumerState<OrderTicketScreen> {
             Text(stock.name, style: textTheme.bodySmall),
           ],
         ),
+        actions: [
+          if (widget.showOverviewLink)
+            IconButton(
+              tooltip: AppStrings.overview,
+              icon: const Icon(Icons.insights_rounded),
+              onPressed: () => context.push(
+                AppRoutes.stock(
+                  widget.symbol,
+                  exchange: ref.read(orderDraftProvider(_args)).exchange,
+                ),
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Center(

@@ -44,7 +44,7 @@ class MarketScreen extends StatelessWidget {
             key: ValueKey(symbol),
             symbol: symbol,
             showSparkline: true,
-            onTap: () => context.push(AppRoutes.ticket(symbol)),
+            onTap: () => context.push(AppRoutes.stock(symbol)),
           );
         },
       ),

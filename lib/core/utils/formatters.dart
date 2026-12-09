@@ -57,6 +57,16 @@ abstract final class Formatters {
   /// `8 Dec, 04:40 PM` for dense lists.
   static String compactDateTime(DateTime value) => _compact.format(value);
 
+  /// `₹20,03,456 Cr` (display-only figures such as market cap).
+  static String crore(double value) =>
+      '$_rupee${_groupIndian(value.round().abs().toString())} Cr';
+
+  /// `28.74` (ratios such as P/E).
+  static String ratio(double value) => value.toStringAsFixed(2);
+
+  /// `1.23%` (unsigned).
+  static String percent(double value) => '${value.toStringAsFixed(2)}%';
+
   static String _format(Money value, {required bool symbol}) {
     final paise = value.paise.abs();
     final rupees = paise ~/ Money.paisePerRupee;

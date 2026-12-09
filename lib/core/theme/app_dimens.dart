@@ -47,6 +47,8 @@ abstract final class AppSizes {
   static const double sparkLine = 1.5;
   static const double chartMarker = 8;
   static const double legendSwatch = 8;
+  static const double rangeTrack = 4;
+  static const double rangeMarker = 14;
 }
 
 abstract final class AppDurations {

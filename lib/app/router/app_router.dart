@@ -8,6 +8,7 @@ import '../../features/market/data/stock_catalog.dart';
 import '../../features/market/domain/exchange.dart';
 import '../../features/market/presentation/market_screen.dart';
 import '../../features/portfolio/presentation/holdings_screen.dart';
+import '../../features/stock/presentation/stock_detail_screen.dart';
 import '../../features/trading/domain/order.dart';
 import '../../features/trading/presentation/order_confirmation_screen.dart';
 import '../../features/trading/presentation/order_ticket_screen.dart';
@@ -35,6 +36,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: AppRoutes.stockPath,
+        builder: (_, state) {
+          final symbol = state.pathParameters[AppRoutes.symbolParam] ?? '';
+          if (!StockCatalog.contains(symbol)) {
+            return const _NotFoundScreen(AppStrings.unknownStock);
+          }
+          return StockDetailScreen(
+            symbol: symbol,
+            initialExchange: Exchange.parse(
+              state.uri.queryParameters[AppRoutes.exchangeParam],
+            ),
+          );
+        },
+      ),
+      GoRoute(
         path: AppRoutes.ticketPath,
         builder: (_, state) {
           final symbol = state.pathParameters[AppRoutes.symbolParam] ?? '';
@@ -49,6 +65,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             initialExchange: Exchange.parse(
               state.uri.queryParameters[AppRoutes.exchangeParam],
             ),
+            showOverviewLink:
+                state.uri.queryParameters[AppRoutes.sourceParam] !=
+                AppRoutes.fromStockPage,
           );
         },
       ),
