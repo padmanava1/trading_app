@@ -1,25 +1,56 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/money/money.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/charts/price_line_painter.dart';
+import '../../application/chart_providers.dart';
 import '../../application/market_providers.dart';
-import '../../application/price_history_providers.dart';
+import '../../domain/chart_range.dart';
+import '../../domain/quote.dart';
 
-/// Live line chart of a symbol's last few minutes.
+/// Copy and formatting per chart range.
+extension ChartRangeUi on ChartRange {
+  String get caption => switch (this) {
+    ChartRange.day => AppStrings.rangeDay,
+    ChartRange.week => AppStrings.rangeWeek,
+    ChartRange.month => AppStrings.rangeMonth,
+    ChartRange.year => AppStrings.rangeYear,
+    ChartRange.fiveYears => AppStrings.rangeFiveYears,
+  };
+
+  String formatTime(DateTime time) => switch (this) {
+    ChartRange.day => Formatters.time(time),
+    ChartRange.week || ChartRange.month => Formatters.dayTime(time),
+    ChartRange.year || ChartRange.fiveYears => Formatters.date(time),
+  };
+
+  /// Price the change over this range is measured from: the previous close
+  /// for 1D (the day change), otherwise the first point of the range.
+  Money baseline(Quote quote, int? firstPaise) =>
+      this == ChartRange.day || firstPaise == null
+      ? quote.previousClose
+      : Money(firstPaise);
+}
+
+/// Live line chart of a symbol over [range].
 ///
-/// The sampled history changes once a second; the line's tip follows every
-/// tick. Hover (mouse) or drag (touch) to read any point's price and age.
-/// The dashed line is the previous close, shown when it's within range.
+/// The chart's history changes at most once per sample interval; the line's
+/// tip follows every tick. Hover (mouse) or drag (touch) to read any point's
+/// price and time. On 1D the dashed line is the previous close.
 class PriceChart extends ConsumerStatefulWidget {
-  const PriceChart({super.key, required this.symbol});
+  const PriceChart({
+    super.key,
+    required this.symbol,
+    this.range = ChartRange.day,
+  });
 
   final String symbol;
+  final ChartRange range;
 
   @override
   ConsumerState<PriceChart> createState() => _PriceChartState();
@@ -28,6 +59,12 @@ class PriceChart extends ConsumerStatefulWidget {
 class _PriceChartState extends ConsumerState<PriceChart> {
   /// Scrubbed point (index into history + live tip), or null.
   int? _scrub;
+
+  @override
+  void didUpdateWidget(PriceChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.range != widget.range) _scrub = null;
+  }
 
   void _scrubTo(double dx, double width, int count) {
     final index = PriceLinePainter.indexAt(dx, count, width);
@@ -41,33 +78,50 @@ class _PriceChartState extends ConsumerState<PriceChart> {
   @override
   Widget build(BuildContext context) {
     final symbol = widget.symbol;
-    final series = ref.watch(priceSeriesProvider(symbol));
+    final range = widget.range;
+    final data = ref.watch(chartDataProvider((symbol, range)));
     final quote = ref.watch(quoteProvider(symbol));
     final palette = context.palette;
     final textTheme = Theme.of(context).textTheme;
     final muted = textTheme.bodySmall!.tabular;
 
+    final samples = data.samples;
     final ltp = quote.ltp;
-    final count = series.length + 1; // history + live tip
-    final high = series.max > ltp ? series.max : ltp;
-    final low = series.min < ltp ? series.min : ltp;
-    final color = palette.forSign(quote.change.paise.sign);
+    final count = samples.length + 1; // history + live tip
     final scrub = _scrub != null && _scrub! < count ? _scrub : null;
+
+    // Range high / low: exact day range for 1D, otherwise the drawn points.
+    var high = quote.high;
+    var low = quote.low;
+    if (!range.isIntraday) {
+      high = low = ltp;
+      for (final paise in samples) {
+        if (paise > high.paise) high = Money(paise);
+        if (paise < low.paise) low = Money(paise);
+      }
+    }
+    final baseline = range.baseline(
+      quote,
+      samples.isEmpty ? null : samples.first,
+    );
+    final color = palette.forSign((ltp - baseline).paise.sign);
 
     final String caption;
     if (scrub == null) {
-      caption = AppStrings.chartWindow;
+      caption = range.caption;
     } else {
-      final price = scrub < series.length ? series[scrub] : ltp;
-      final age = FeedConstants.historySampleInterval * (count - 1 - scrub);
-      caption =
-          '${Formatters.money(price)}  ·  '
-          '${age == Duration.zero ? AppStrings.now : AppStrings.ago(Formatters.shortDuration(age))}';
+      final isTip = scrub == samples.length;
+      final price = isTip ? ltp : Money(samples[scrub]);
+      final when = isTip
+          ? AppStrings.now
+          : range.formatTime(data.times.at(scrub));
+      caption = '${Formatters.money(price)}  ·  $when';
     }
 
     return Semantics(
       label: AppStrings.chartSemantics(
         symbol,
+        range.caption,
         Formatters.money(high),
         Formatters.money(low),
       ),
@@ -114,9 +168,9 @@ class _PriceChartState extends ConsumerState<PriceChart> {
                       child: CustomPaint(
                         size: Size(width, AppSizes.priceChartHeight),
                         painter: PriceLinePainter(
-                          samples: series.paise,
+                          samples: samples,
                           tip: ltp.paise,
-                          reference: quote.previousClose.paise,
+                          reference: data.reference,
                           referenceColor: palette.textTertiary,
                           color: color,
                           strokeWidth: AppSizes.chartLine,
@@ -136,6 +190,68 @@ class _PriceChartState extends ConsumerState<PriceChart> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// `1D 1W 1M 1Y 5Y` selector under a chart.
+class ChartRangeTabs extends StatelessWidget {
+  const ChartRangeTabs({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+    this.color,
+  });
+
+  final ChartRange selected;
+  final ValueChanged<ChartRange> onChanged;
+
+  /// Accent for the selected tab (defaults to the brand colour).
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final accent = color ?? palette.brand;
+    final style = Theme.of(context).textTheme.labelMedium!;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final range in ChartRange.values)
+          Semantics(
+            button: true,
+            selected: range == selected,
+            label: range.caption,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              onTap: () => onChanged(range),
+              child: AnimatedContainer(
+                duration: AppDurations.short,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs + 2,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: range == selected ? accent : palette.divider,
+                  ),
+                  color: range == selected
+                      ? accent.withValues(alpha: 0.12)
+                      : null,
+                ),
+                child: ExcludeSemantics(
+                  child: Text(
+                    range.label,
+                    style: style.copyWith(
+                      color: range == selected ? accent : palette.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

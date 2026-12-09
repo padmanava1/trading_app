@@ -13,6 +13,18 @@ abstract final class Formatters {
 
   static final DateFormat _dateTime = DateFormat('d MMM yyyy, hh:mm:ss a');
   static final DateFormat _compact = DateFormat('d MMM, hh:mm a');
+  static final DateFormat _time = DateFormat('h:mm a');
+  static final DateFormat _dayTime = DateFormat('EEE d MMM, h:mm a');
+  static final DateFormat _date = DateFormat('d MMM yyyy');
+
+  /// `10:42 AM`.
+  static String time(DateTime value) => _time.format(value);
+
+  /// `Tue 3 Dec, 11:30 AM`.
+  static String dayTime(DateTime value) => _dayTime.format(value);
+
+  /// `3 Dec 2025`.
+  static String date(DateTime value) => _date.format(value);
 
   /// `2,450.35` (no symbol). Used for prices in dense rows.
   static String price(Money value) => _format(value, symbol: false);
@@ -44,14 +56,6 @@ abstract final class Formatters {
 
   /// `8 Dec, 04:40 PM` for dense lists.
   static String compactDateTime(DateTime value) => _compact.format(value);
-
-  /// Short elapsed time: `45s`, `2m 05s`.
-  static String shortDuration(Duration value) {
-    final minutes = value.inMinutes;
-    final seconds = value.inSeconds % 60;
-    if (minutes == 0) return '${seconds}s';
-    return '${minutes}m ${seconds.toString().padLeft(2, '0')}s';
-  }
 
   static String _format(Money value, {required bool symbol}) {
     final paise = value.paise.abs();

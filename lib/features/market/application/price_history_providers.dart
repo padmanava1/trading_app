@@ -62,8 +62,7 @@ class SessionHistoryNotifier extends Notifier<SessionHistory> {
     state = SessionHistory(
       lastSampleAt: DateTime.now(),
       series: {
-        for (final MapEntry(key: symbol, value: series)
-            in state.series.entries)
+        for (final MapEntry(key: symbol, value: series) in state.series.entries)
           symbol: series.append(book.require(symbol).ltp),
       },
     );
