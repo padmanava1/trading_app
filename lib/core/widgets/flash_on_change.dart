@@ -7,8 +7,9 @@ import '../theme/app_palette.dart';
 /// Briefly tints its background green (up) or red (down) whenever [value]
 /// changes, then fades out.
 ///
-/// The animation is isolated behind a [RepaintBoundary] and drives only a
-/// [ColoredBox] repaint, so a flashing cell never re-lays-out or repaints its
+/// The fade runs entirely in paint: the animation repaints a background
+/// [CustomPaint] behind a [RepaintBoundary] and rebuilds nothing, so a
+/// flashing cell costs no build or layout per frame and never repaints its
 /// neighbours. Tickers pause automatically when the route is offstage.
 class FlashOnChange extends StatefulWidget {
   const FlashOnChange({
@@ -59,17 +60,40 @@ class _FlashOnChangeState extends State<FlashOnChange>
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _fade,
-        builder: (context, child) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color.lerp(_flashColor, Colors.transparent, _fade.value),
-            borderRadius: widget.borderRadius,
-          ),
-          child: child,
+      child: CustomPaint(
+        painter: _FlashPainter(
+          fade: _fade,
+          color: _flashColor,
+          borderRadius: widget.borderRadius,
         ),
         child: widget.child,
       ),
     );
   }
+}
+
+class _FlashPainter extends CustomPainter {
+  _FlashPainter({
+    required this.fade,
+    required this.color,
+    required this.borderRadius,
+  }) : super(repaint: fade);
+
+  final Animation<double> fade;
+  final Color color;
+  final BorderRadius borderRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tint = Color.lerp(color, Colors.transparent, fade.value)!;
+    if (tint.a == 0) return;
+    canvas.drawRRect(
+      borderRadius.toRRect(Offset.zero & size),
+      Paint()..color = tint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FlashPainter old) =>
+      old.color != color || old.borderRadius != borderRadius;
 }
