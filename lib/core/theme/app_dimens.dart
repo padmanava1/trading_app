@@ -41,9 +41,12 @@ abstract final class AppSizes {
   static const double priceChartHeight = 168;
   static const double sparklineWidth = 56;
   static const double sparklineHeight = 24;
+  static const double donutSize = 112;
+  static const double donutThickness = 14;
   static const double chartLine = 2;
   static const double sparkLine = 1.5;
   static const double chartMarker = 8;
+  static const double legendSwatch = 8;
 }
 
 abstract final class AppDurations {

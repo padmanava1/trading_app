@@ -112,6 +112,10 @@ abstract final class AppStrings {
   static const String sortPnl = 'P&L';
   static const String sortSymbol = 'Symbol';
   static const String sortCurrentValue = 'Current value';
+  static const String allocation = 'Allocation';
+  static const String allocationOther = 'Other';
+  static String holdingsCount(int count) =>
+      count == 1 ? '1 stock' : '$count stocks';
   static const String emptyHoldingsTitle = 'No holdings yet';
   static const String emptyHoldingsMessage =
       'Stocks you buy will appear here with live P&L.';

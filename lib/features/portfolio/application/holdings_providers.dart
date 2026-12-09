@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_constants.dart';
+import '../../../core/money/money.dart';
 import '../../market/application/market_providers.dart';
 import '../../trading/application/account_notifier.dart';
+import '../domain/allocation.dart';
 import '../domain/holding_valuation.dart';
 
 /// Live valuation of one holding, or `null` if it isn't held.
@@ -64,6 +67,37 @@ final sortedHoldingsProvider = Provider<SymbolOrder>((ref) {
 final portfolioSummaryProvider = Provider<PortfolioSummary>((ref) {
   final symbols = ref.watch(heldSymbolsProvider);
   return PortfolioSummary.of(_valuations(ref, symbols));
+});
+
+/// Holdings ranked by amount invested (largest first). Changes only when an
+/// order changes holdings, never on a tick, so allocation slices keep their
+/// order and colour while prices move.
+final allocationOrderProvider = Provider<SymbolOrder>(
+  (ref) => ref.watch(
+    accountProvider.select((account) {
+      final holdings = account.holdings.values.toList()
+        ..sort((a, b) {
+          final byInvested = b.invested.compareTo(a.invested);
+          return byInvested != 0 ? byInvested : a.symbol.compareTo(b.symbol);
+        });
+      return SymbolOrder([for (final h in holdings) h.symbol]);
+    }),
+  ),
+);
+
+/// Live split of current value across holdings, in [allocationOrderProvider]
+/// order. Notifies only when a displayed share (0.1% step) changes.
+final allocationProvider = Provider<Allocation>((ref) {
+  final order = ref.watch(allocationOrderProvider);
+  return Allocation.of([
+    for (final symbol in order.symbols)
+      (
+        symbol: symbol,
+        value:
+            ref.watch(holdingValuationProvider(symbol))?.currentValue ??
+            Money.zero,
+      ),
+  ], maxNamed: AppConstants.maxNamedAllocationSlices);
 });
 
 List<HoldingValuation> _valuations(Ref ref, SymbolOrder symbols) => [

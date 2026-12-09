@@ -10,6 +10,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../trading/domain/order.dart';
 import '../application/holdings_providers.dart';
 import '../domain/holding_valuation.dart';
+import 'widgets/allocation_card.dart';
 import 'widgets/holding_row.dart';
 import 'widgets/portfolio_summary_card.dart';
 
@@ -40,6 +41,15 @@ class HoldingsScreen extends ConsumerWidget {
                     AppSpacing.md,
                   ),
                   sliver: SliverToBoxAdapter(child: PortfolioSummaryCard()),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(child: AllocationCard()),
                 ),
                 _HoldingsList(),
               ],

@@ -28,4 +28,23 @@ abstract final class AppColors {
   static const Color profitLight = Color(0xFF0E9F6E);
   static const Color lossLight = Color(0xFFDC3545);
   static const Color onAccent = Color(0xFFFFFFFF);
+
+  // Categorical chart series, in fixed slot order. Validated for colour-
+  // vision deficiency separation on both surfaces (dataviz palette check).
+  static const List<Color> chartSeriesDark = [
+    Color(0xFF338CED), // blue
+    Color(0xFFE76624), // orange
+    Color(0xFF00A888), // aqua
+    Color(0xFFD28E05), // yellow
+    Color(0xFFE24D8B), // magenta
+  ];
+  static const List<Color> chartSeriesLight = [
+    Color(0xFF257DE0),
+    Color(0xFFF47230),
+    Color(0xFF00B894),
+    Color(0xFFF2A600),
+    Color(0xFFEE7FAC),
+  ];
+  static const Color chartOtherDark = Color(0xFF4A5261);
+  static const Color chartOtherLight = Color(0xFFB9BFC9);
 }

@@ -12,6 +12,10 @@ abstract final class AppConstants {
   /// Order history kept on disk / in memory (oldest dropped first).
   static const int maxStoredOrders = 500;
 
+  /// Allocation chart names at most this many holdings (one per categorical
+  /// chart colour); the rest fold into a neutral "Other" slice.
+  static const int maxNamedAllocationSlices = 5;
+
   static const int maxWatchlists = 10;
   static const int maxWatchlistNameLength = 24;
   static const String defaultWatchlistName = 'My Watchlist';

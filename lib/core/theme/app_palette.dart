@@ -17,6 +17,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.profit,
     required this.loss,
     required this.brand,
+    required this.chartSeries,
+    required this.chartOther,
   });
 
   static const AppPalette dark = AppPalette(
@@ -30,6 +32,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     profit: AppColors.profitDark,
     loss: AppColors.lossDark,
     brand: AppColors.brand,
+    chartSeries: AppColors.chartSeriesDark,
+    chartOther: AppColors.chartOtherDark,
   );
 
   static const AppPalette light = AppPalette(
@@ -43,6 +47,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     profit: AppColors.profitLight,
     loss: AppColors.lossLight,
     brand: AppColors.brand,
+    chartSeries: AppColors.chartSeriesLight,
+    chartOther: AppColors.chartOtherLight,
   );
 
   final Color background;
@@ -55,6 +61,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color profit;
   final Color loss;
   final Color brand;
+
+  /// Categorical series colours, assigned in this fixed order.
+  final List<Color> chartSeries;
+
+  /// Neutral for the folded "Other" category.
+  final Color chartOther;
 
   /// Profit / loss / neutral colour for a signed value.
   Color forSign(int sign) => switch (sign) {
@@ -78,6 +90,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? profit,
     Color? loss,
     Color? brand,
+    List<Color>? chartSeries,
+    Color? chartOther,
   }) {
     return AppPalette(
       background: background ?? this.background,
@@ -90,6 +104,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
       profit: profit ?? this.profit,
       loss: loss ?? this.loss,
       brand: brand ?? this.brand,
+      chartSeries: chartSeries ?? this.chartSeries,
+      chartOther: chartOther ?? this.chartOther,
     );
   }
 
@@ -107,6 +123,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
       profit: Color.lerp(profit, other.profit, t)!,
       loss: Color.lerp(loss, other.loss, t)!,
       brand: Color.lerp(brand, other.brand, t)!,
+      chartSeries: [
+        for (var i = 0; i < chartSeries.length; i++)
+          Color.lerp(chartSeries[i], other.chartSeries[i], t)!,
+      ],
+      chartOther: Color.lerp(chartOther, other.chartOther, t)!,
     );
   }
 }
