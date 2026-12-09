@@ -20,7 +20,7 @@ flutter run -d chrome --web-port=8080
 On the web, data is stored in the browser's IndexedDB, which is scoped to the page's origin (`localhost:<port>`). Without `--web-port`, Flutter picks a new port on each run, so a fresh run starts with empty storage. To test persistence across restarts, keep the port fixed and either reload the page (F5), or close the Chrome window and run the command again.
 
 ```bash
-flutter test      # 43 unit + widget tests
+flutter test      # 54 unit + widget tests
 flutter analyze   # strict lints, zero issues
 flutter build apk --release --split-per-abi   # smallest per-ABI APKs
 ```
@@ -30,11 +30,21 @@ flutter build apk --release --split-per-abi   # smallest per-ABI APKs
 | Tab | What it does |
 | --- | --- |
 | **Watchlist** | Multiple lists (create / rename / delete). Add stocks via a picker, drag to reorder, and swipe to remove (with undo). Rows show live LTP, change, and change %. Tap a row to open the ticket. |
-| **Market** | All 10 stocks with live prices and a 5-minute sparkline. Each cell flashes green on an up-move and red on a down-move. The **⚙ Feed settings** sheet sets the tick rate from 0.5 to 20 ticks/s per stock, with presets for stress testing, and can pause the feed. |
+| **Market** | All 10 stocks with live prices and a sparkline of today's session. Tap a row for the **stock page**. Each cell flashes green on an up-move and red on a down-move. The **⚙ Feed settings** sheet sets the tick rate from 0.5 to 20 ticks/s per stock, with presets for stress testing, and can pause the feed. |
 | **Holdings** | A summary at the top (invested, current value, total P&L in ₹ and %, wallet), then an allocation donut showing how current value splits across holdings. Rows show qty, avg cost, LTP, current value, and P&L in ₹ and %. Sort by P&L (default, descending), symbol, or current value; picking the active field again flips the direction. Tap a row to open the ticket, which defaults to Sell. |
 | **Orders** | Executed order history. Tap an order to see its receipt. |
 
-The **ticket** shows a live 5-minute price chart (hover or drag to read any point; the dashed line is the previous close), then a Buy/Sell toggle and a quantity input with steppers. The LTP and order value update live. Validation errors appear inline. Submitting fills at the LTP at that moment and then shows a confirmation screen.
+The **stock page** (from a Market row, or the Overview chart icon on the ticket) works like a broker app's stock screen. It has:
+- the live price with an **NSE / BSE** toggle, and the change over the selected range;
+- a chart with **1D · 1W · 1M · 1Y · 5Y** tabs (hover or drag to read any point);
+- your position, if you hold the stock;
+- **Performance:** today's and the 52-week range, open, previous close, and circuit limits;
+- **Fundamentals:** market cap, P/E, P/B, dividend yield, EPS, and book value;
+- **About**, and red **Sell** / green **Buy** buttons.
+
+Watchlist and Holdings rows open the ticket directly, as the spec requires.
+
+The **ticket** shows the NSE/BSE toggle and today's live chart (the dashed line is the previous close), then a Buy/Sell toggle and a quantity input with steppers. The LTP and order value update live. Validation errors appear inline. Submitting fills at the LTP at that moment and then shows a confirmation screen.
 
 Persisted across restarts: watchlists, wallet balance, holdings, and order history (the last 500 orders). The starting wallet balance is ₹10,00,000. Chart history is kept in memory only, and each launch backfills it from the mock feed.
 
@@ -56,10 +66,11 @@ lib/
     ├── market/               feed contract + mock feed, QuoteBook, market screen
     ├── trading/              account aggregate, order rules, ticket, orders
     ├── watchlist/            watchlist model, repository, notifier, screens
-    └── portfolio/            holding valuation, sorting, holdings screen
+    ├── portfolio/            holding valuation, sorting, allocation, holdings screen
+    └── stock/                stock page (chart ranges, performance, fundamentals)
 ```
 
-Each feature is split into `domain` (pure Dart models and rules), `data` (repositories and the feed), `application` (Riverpod providers and notifiers), and `presentation` (screens and widgets). Dependencies point one way: `portfolio → trading → market → core`.
+Each feature is split into `domain` (pure Dart models and rules), `data` (repositories and the feed), `application` (Riverpod providers and notifiers), and `presentation` (screens and widgets). Dependencies point one way: `stock → portfolio → trading → market → core`.
 
 **State management:** Riverpod 3 (`flutter_riverpod`), without code generation.
 **Persistence:** Hive CE, behind a small `KeyValueStore` interface that stores JSON strings, so there are no type adapters and no codegen. Tests swap in an in-memory store.
@@ -78,7 +89,9 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 - `MarketFeed` is an interface, and `MockMarketFeed` implements it with a **mean-reverting random walk**. Each tick picks a random stock, applies a Gaussian shock, quantises to ₹0.05, and clamps to a ±10 % circuit band around the previous close.
 - The tick rate is set in **ticks per second per stock**, and fractional rates carry over between packets. Ticks are delivered in **packets every 50 ms**, like an exchange broadcast. Downstream work is therefore capped at 20 updates/s no matter how high the tick rate goes, and that cap is what keeps 200 ticks/s smooth.
 - The timer runs only while something is subscribed and the feed isn't paused.
-- `QuoteBook` holds the latest quote per symbol and is kept subscribed for the app's lifetime. Every price in the app, including the ticket fill price, comes from it.
+- `QuoteBook` holds the latest quote per symbol and is kept subscribed for the app's lifetime. Every price in the app, including the ticket fill price, comes from it. Each quote also tracks today's open, high, and low. These change only on a new extreme, so they add no rebuilds.
+- **BSE** quotes are derived from the same feed with a fixed per-symbol spread of one or two ticks, so there is still exactly one price source. Orders fill at the chosen exchange's LTP and record the exchange; orders saved before this change load as NSE.
+- **Past prices** (1W–5Y) come from `MockPriceHistory`. It generates daily closes *backwards* from the feed's previous close, so the history always joins today's prices. It is seeded with a stable FNV-1a hash of the symbol (written to stay exact under JavaScript), so a stock's past looks the same on every launch. 1W and 1M add intraday points on a Brownian bridge, which still lands exactly on each day's close.
 
 ### Realtime rendering under load
 - `quoteProvider(symbol)` `select`s one symbol out of the quote book. Applying a packet is copy-on-write, and untouched quotes keep their identity, so **a tick for TCS rebuilds only TCS widgets**. A widget test verifies this with `debugOnRebuildDirtyWidget`.
@@ -91,8 +104,8 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 
 ### Charts
 - Everything is drawn with `CustomPainter`, with no chart dependency. Each chart sits behind a `RepaintBoundary`.
-- **History** is sampled from the quote book once per second (300 samples = 5 minutes per symbol, stored as `Int32List` paise, ~12 KB in total). The sampling clock is independent of the tick rate, so chart cost stays the same at 200 ticks/s. On startup the mock feed runs its random walk forward to backfill the last 5 minutes, ending exactly at the first LTP, so the feed stays the single source of every price.
-- **Ticket chart:** the history updates once a second, and the line's tip follows every tick. Line colour follows the day change, like the price text.
+- **Today (1D)** is sampled from the quote book every 15 s, keeping up to one full NSE session (1,500 samples per symbol, stored as `Int32List` paise, ~60 KB in total). The sampling clock is independent of the tick rate, so chart cost stays the same at 200 ticks/s. On launch, the feed backfills the last 2 hours of the session with aggregated walk steps, ending exactly at the first LTP.
+- **Ranges:** 1D follows the session, 1W uses 15-minute points, 1M about hourly, 1Y daily closes, and 5Y weekly. Longer ranges are computed once per symbol and cached. The line's tip follows every tick on every range. Colour and the header's change follow the range (1D: vs previous close; others: vs the range's first point). The 52-week range combines the past year's closes with today's live high and low.
 - **Sparklines** watch only the sampled history, not ticks, so they add no per-tick work under stress.
 - **Allocation donut:** shares are integer tenths of a percent, rounded with the largest-remainder method so they always add up to exactly 100.0%. The provider is value-compared, so the donut repaints only when a displayed share changes. Slices are ordered (and coloured) by **amount invested**, which changes only on orders, so slices don't jump around or swap colours as prices move. Past 5 holdings, the rest fold into a neutral "Other". The legend names every slice, so identity never relies on colour alone, and the series colours were checked for colour-blind separation in both themes.
 
@@ -131,7 +144,10 @@ Each feature is split into `domain` (pure Dart models and rules), `data` (reposi
 | Watchlists | CRUD + reorder + remove persist across restart, undo, name validation, bad stored data |
 | Holdings | P&L sort re-orders on loss→gain crossing; summary == Σ rows; no list rebuild when order is unchanged |
 | Rendering | one tick → only that `QuoteRow` rebuilds |
-| Price history | backfill ends at first LTP and stays on the tick grid; once-per-second sampling ignores intermediate ticks; capacity cap |
+| Price history | backfill ends at first LTP and stays on the tick grid; interval sampling ignores intermediate ticks; capacity cap; today's open/high/low |
+| Chart ranges | FNV-1a reference values; deterministic daily history ending at previous close; weekends skipped; bridge passes every close; each range's length and end |
+| Exchanges | BSE spread is small and non-zero; BSE order fills at BSE price and survives restart; legacy orders load as NSE |
+| Stock page | live price, range switch, NSE→BSE reprice, position card only when held, fundamentals and Buy/Sell |
 | Allocation | shares sum to exactly 100.0%; fold into Other; order stable while values cross; no notify on sub-0.1% moves |
 
 ## Trying the stress scenario
